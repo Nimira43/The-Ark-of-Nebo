@@ -58,6 +58,7 @@ export const MATERIALS = {
   moonstone: { top: '#7b8fb2', left: '#5a6b88', right: '#4a5872', edge: '#273248', lines: true },
   column: { top: '#e4cca3', left: '#c2a77d', right: '#a38962', edge: '#6a5236' },
   crate: { top: '#b0824a', left: '#8a5f30', right: '#6f4b26', edge: '#3e2812', planks: true },
+  dynamite: { top: '#9a3a26', left: '#7a2a1a', right: '#621f12', edge: '#2e0e08', planks: true },
   canvas: { top: '#ece2ca', left: '#d0c3a5', right: '#b6a989', edge: '#7a6c52' },
   stele: { top: '#dbc59e', left: '#bda47c', right: '#9f8761', edge: '#5e4a30' },
   ghost: { top: '#ebd396', left: '#c8a768', right: '#a88951', edge: '#fff1bf' },

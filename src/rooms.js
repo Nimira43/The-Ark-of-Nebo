@@ -1,7 +1,8 @@
-// Vertical slice, part 1: the Pilgrims' Road (hub) and the way down towards the Springs of Moses.
+// Vertical slice: the Pilgrims' Road (the hub of Mount Nebo) and the 'Uyun Musa wing, the Springs of Moses.
 // Room sides: n = the y = 0 edge (back right), w = the x = 0 edge (back left),
 // s = the y = d edge (front left), e = the x = w edge (front right).
 // A door's `at` is the tile index along its wall; `z` is the height of its threshold.
+// `map` is the room's position on the mosaic map. `locked` doors open from the far side only.
 
 const blk = (x, y, z, w, d, h, extra = {}) => ({ type: 'block', x, y, z, w, d, h, ...extra })
 const ghost = (group, x, y, z, w, d, h) => ({ type: 'ghost', group, x, y, z, w, d, h })
@@ -40,11 +41,15 @@ export const INTRO = [
 export const ROOMS = [
   {
     id: 'road',
+    map: [2, 4],
     name: "The Pilgrims' Road",
     w: 8,
     d: 8,
     palette: 'nebo',
-    exits: [{ side: 'n', at: 3, z: 0, to: 'camp' }],
+    exits: [
+      { side: 'n', at: 3, z: 0, to: 'camp' },
+      { side: 'e', at: 2, z: 0, to: 'spring', locked: true },
+    ],
     objects: [
       blk(0, 0, 0, 1, 1, 2.6, { material: 'column' }),
       blk(7, 0, 0, 1, 1, 1.4, { material: 'column' }),
@@ -80,6 +85,7 @@ export const ROOMS = [
 
   {
     id: 'camp',
+    map: [2, 3],
     name: "Ashdown's Camp",
     w: 8,
     d: 8,
@@ -127,6 +133,7 @@ export const ROOMS = [
 
   {
     id: 'lintel',
+    map: [3, 3],
     name: 'The Fallen Lintel',
     w: 8,
     d: 6,
@@ -171,6 +178,7 @@ export const ROOMS = [
 
   {
     id: 'stair',
+    map: [1, 3],
     name: 'The Cistern Stair',
     w: 8,
     d: 8,
@@ -182,6 +190,7 @@ export const ROOMS = [
     exits: [
       { side: 'e', at: 5, z: 0, to: 'camp' },
       { side: 'n', at: 5, z: 1, to: 'aqueduct' },
+      { side: 'w', at: 1, z: 0, to: 'crane' },
     ],
     objects: [
       blk(4, 0, 0, 4, 2, 1),
@@ -206,6 +215,7 @@ export const ROOMS = [
 
   {
     id: 'aqueduct',
+    map: [1, 2],
     name: 'The Dark Aqueduct',
     w: 8,
     d: 8,
@@ -241,6 +251,7 @@ export const ROOMS = [
 
   {
     id: 'basin',
+    map: [2, 2],
     name: 'The Hidden Basin',
     w: 8,
     d: 6,
@@ -261,6 +272,211 @@ export const ROOMS = [
         kind: 'Testimonial',
         title: 'Deuteronomy 34:6',
         text: "'...but no man knoweth of his sepulchre unto this day.' (KJV). Two things hidden on one mountain: the lawgiver's grave and, if Jeremiah's tradition is true, the Ark.",
+      },
+    ],
+  },
+  // ------------------------------------------------------------------ 'Uyun Musa wing
+
+  {
+    id: 'crane',
+    map: [0, 3],
+    name: "Crane's Dig",
+    w: 8,
+    d: 8,
+    palette: 'nebo',
+    firstVisit: ['Samir', "Crane's dig. That's one of Rook's men. Don't let him catch you poking about, Doctor."],
+    exits: [
+      { side: 'e', at: 1, z: 0, to: 'stair' },
+      { side: 'n', at: 2, z: 0, to: 'sluice' },
+    ],
+    objects: [
+      blk(6, 0, 0, 2, 1, 1),
+      blk(0, 0, 0, 1.5, 1, 0.8),
+      blk(0.3, 6.6, 0, 0.8, 0.8, 0.8, { material: 'crate' }),
+      blk(1.3, 6.9, 0, 0.6, 0.6, 0.5, { material: 'dynamite' }),
+      blk(6.6, 6.4, 0, 0.8, 0.8, 0.5, { material: 'dynamite' }),
+      {
+        type: 'patrol',
+        id: 'rook-1',
+        x: 2,
+        y: 3,
+        speed: 1.5,
+        path: [
+          [2, 3],
+          [5.2, 3],
+          [5.2, 5.8],
+          [2, 5.8],
+        ],
+      },
+      {
+        type: 'evidence',
+        id: 'ev6',
+        x: 4,
+        y: 3.1,
+        z: 0,
+        kind: 'Historical',
+        title: "Crane's working list",
+        text: "A page copied from the Treatise of the Vessels, the list of hiding places said to come from a bronze tablet. Half the entries are crossed out in Crane's hand. Beside 'the spring' he has written: 'Nebo? Rook to dig.'",
+      },
+    ],
+  },
+
+  {
+    id: 'sluice',
+    map: [0, 2],
+    name: 'The Sluice Gallery',
+    w: 8,
+    d: 6,
+    palette: 'basin',
+    firstVisit: [
+      'Elias',
+      'Sluice wheels! The monks fed every cistern on the mountain from here. Two wheels... I wonder which does what.',
+    ],
+    holes: rect(0, 6, 3, 3),
+    exits: [
+      { side: 's', at: 2, z: 0, to: 'crane' },
+      { side: 'e', at: 3, z: 0, to: 'hall' },
+    ],
+    objects: [
+      blk(7.2, 0, 0, 0.8, 0.8, 3, { material: 'column' }),
+      {
+        type: 'stele',
+        id: 'sluice-stele',
+        x: 3.5,
+        y: 0.6,
+        w: 1,
+        d: 0.5,
+        h: 0.9,
+        readZ: 0.5,
+        title: 'The sword gives water',
+        text: 'ΤΟ ΞΙΦΟΣ ΔΙΔΩΣΙΝ ΥΔΩΡ',
+        gloss:
+          "Greek: 'The sword gives water.' One of those wheels has a sword carved on it. I'd suggest that one, Samir.",
+      },
+      {
+        type: 'wheel',
+        id: 'wheel-fish',
+        x: 1.2,
+        y: 0.3,
+        w: 1,
+        d: 0.8,
+        h: 0.7,
+        glyph: 'fish',
+        action: { room: 'sluice', level: 1.3, rate: 0.7, drain: 8 },
+      },
+      {
+        type: 'wheel',
+        id: 'wheel-sword',
+        x: 5.6,
+        y: 0.3,
+        w: 1,
+        d: 0.8,
+        h: 0.7,
+        glyph: 'sword',
+        action: { room: 'hall', level: 1.2, rate: 0.35 },
+      },
+    ],
+  },
+
+  {
+    id: 'hall',
+    map: [0, 1],
+    name: 'The Cistern Hall',
+    w: 8,
+    d: 8,
+    palette: 'basin',
+    firstVisit: [
+      'Samir',
+      "A cistern hall, bone dry. That doorway up there must be the way on, but even I can't reach it from here.",
+    ],
+    exits: [
+      { side: 'w', at: 3, z: 0, to: 'sluice' },
+      { side: 'n', at: 5, z: 2, to: 'flood' },
+    ],
+    objects: [
+      blk(4, 0, 0, 4, 1, 2),
+      blk(1, 0, 0, 1, 1, 1),
+      blk(1, 1, 0, 1, 1, 0.5),
+      blk(0, 7.2, 0, 0.8, 0.8, 3, { material: 'column' }),
+      blk(7.2, 7.2, 0, 0.8, 0.8, 3, { material: 'column' }),
+      { type: 'pushable', id: 'hall-raft', x: 2, y: 0, w: 2, d: 1, h: 0.5, fixed: true, floats: true },
+    ],
+  },
+
+  {
+    id: 'flood',
+    map: [1, 1],
+    name: 'The Flood Channel',
+    w: 8,
+    d: 8,
+    palette: 'basin',
+    flood: { delay: 3, to: 2.6, rate: 0.11 },
+    holes: rect(0, 4, 5, 5),
+    exits: [
+      { side: 's', at: 5, z: 0, to: 'hall' },
+      { side: 'n', at: 2, z: 2, to: 'spring' },
+    ],
+    objects: [
+      blk(1, 0, 0, 6, 1, 2),
+      blk(3, 1, 0, 1, 1, 1),
+      blk(6, 3, 0, 1, 1, 0.5),
+      blk(6, 2, 0, 1, 1, 1),
+      blk(6, 1, 0, 1, 1, 1.5),
+      blk(0, 0, 0, 0.8, 0.8, 3.2, { material: 'column' }),
+      {
+        type: 'evidence',
+        id: 'ev7',
+        x: 0.3,
+        y: 6.6,
+        z: 0,
+        kind: 'Physical',
+        title: 'Flood marks',
+        text: 'Old tide lines on the channel walls, one above another, and a sword cut above the highest. The guardians knew this channel flooded. Whoever came this way had to be quick, or clever.',
+      },
+    ],
+  },
+
+  {
+    id: 'spring',
+    map: [3, 2],
+    name: "'Uyun Musa: the Spring",
+    w: 8,
+    d: 6,
+    palette: 'basin',
+    water: 0.25,
+    firstVisit: ['Samir', 'Fresh water. Sweet water! And a door in that wall, sealed from the other side.'],
+    exits: [
+      { side: 's', at: 2, z: 0, to: 'flood' },
+      { side: 'w', at: 3, z: 0, to: 'road' },
+    ],
+    objects: [
+      blk(0, 0, 0, 2, 1, 1.4),
+      blk(2, 0, 0, 1, 0.8, 0.8),
+      blk(6, 1, 0, 1, 1, 0.4),
+      blk(7.2, 4.8, 0, 0.8, 0.8, 2.6, { material: 'column' }),
+      {
+        type: 'stele',
+        id: 'spring-stele',
+        x: 4,
+        y: 0.4,
+        w: 1,
+        d: 0.5,
+        h: 0.9,
+        readZ: 0.5,
+        title: 'The spring of Moses',
+        text: 'ΠΗΓΗ ΜΩΥΣΕΩΣ',
+        gloss:
+          "Greek: 'Spring of Moses.' This is the spring the monks showed the pilgrim. Fifteen centuries, Samir, and it's still running.",
+      },
+      {
+        type: 'evidence',
+        id: 'ev8',
+        x: 6.3,
+        y: 1.3,
+        z: 0.4,
+        kind: 'Testimonial',
+        title: "The monks' spring",
+        text: "The pilgrim's diary says the monks led her down from the church to water flowing out of the rock, and told her it was the water Moses gave the people in the desert. Here it is, exactly where she said.",
       },
     ],
   },

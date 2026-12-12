@@ -1,4 +1,4 @@
-# The Ark of Nebo: vertical slice, part 1
+# The Ark of Nebo: vertical slice
 
 ## by Nick Rabone
 
@@ -21,15 +21,16 @@ Then open the address Vite prints (usually http://localhost:5173).
 | Arrows / WASD | Move (screen directions; press two together to walk along a wall) |
 | Space | Jump |
 | Tab or Q | Switch between Samir and Elias |
-| E | Read an inscription (Elias only) |
+| E | Elias: read an inscription. Samir: turn a wheel, or survey the room (away from anything else) |
 | C | Leg-up: Elias climbs onto Samir's shoulders, or climbs down |
 | N | Notebook |
+| M | Mosaic map |
 | R | Restart the room |
-| M | Spectrum colour mode on / off |
+| K | Spectrum colour mode on / off |
 | Enter or X | Skip a message |
 | H | Help |
 
-## What part 1 contains
+## Part 1: the Pilgrims' Road
 
 Six rooms of the Mount Nebo hub, five evidence fragments, and these systems:
 
@@ -55,6 +56,28 @@ Six rooms of the Mount Nebo hub, five evidence fragments, and these systems:
 | The Dark Aqueduct | The lantern; finding the crossing in the dark; the Understood clue |
 | The Hidden Basin | The Understood gate: Samir must jump the false third stone |
 
+## Part 2: 'Uyun Musa, the Springs of Moses
+
+Five more rooms and three more fragments, reached through the west door of the Cistern Stair.
+
+- **Water:** every room has a water level. Wading slows you down; if the water is over your head, a breath meter appears and you have about two seconds.
+- **Sluice wheels:** only Samir has the strength to turn them, and they change the water in other rooms. The wrong wheel floods the room you're in, then drains.
+- **Floating rafts:** they rise with the water and carry anyone standing on them.
+- **The flood:** entering the Flood Channel starts a rumble, then the water rises. Get up high. It drains again once everyone has left.
+- **Rook's men:** they patrol Crane's dig on a fixed route. If one catches you, you're marched back to the door you came in by. No fighting.
+- **Survey Kit:** Samir presses E, away from inscriptions and wheels, and keeps still to survey a room.
+- **Mosaic map (M):** surveyed rooms are laid in tesserae; rooms you've only passed through are dashed outlines.
+- **Shortcut:** the sealed door in the Spring opens from that side only, then links back to the Pilgrims' Road both ways.
+- **Saving:** automatic, to the browser's local storage. The title screen offers Continue or a new game (N).
+
+| Room | Shows off |
+|---|---|
+| Crane's Dig | Rook's patrol; timing a grab for the evidence |
+| The Sluice Gallery | Two wheels, one clue ("the sword gives water") |
+| The Cistern Hall | A raft that rises with the water up to a high door |
+| The Flood Channel | The flash flood: a race up the steps, with a detour for evidence |
+| 'Uyun Musa: the Spring | The monks' spring from the pilgrim's diary; the one-way shortcut home |
+
 ## Project layout
 
 ```
@@ -64,6 +87,7 @@ src/
   physics.js     AABB collision, step-up, pushing, riders, gravity
   room.js        room loading, static collision (floor, walls, doors), snapshots
   rooms.js       the room data for the slice
+  save.js        saving and loading (localStorage)
   entities.js    object types and which are solid
   character.js   Samir and Elias: sizes, speeds, jump heights, abilities
   render.js      walls, floor, depth-sorted objects, darkness, Spectrum mode
@@ -81,13 +105,12 @@ Rooms live in `src/rooms.js`. Each has a size (`w` by `d` tiles), a palette, exi
 World axes: x runs down-right on screen, y runs down-left, z is up. The back walls are the `n` (y = 0) and `w` (x = 0) edges.
 A door's `at` is the tile index along its wall and `z` the height of its threshold. Every door needs a matching door, on the opposite side, in the room it leads to.
 
-Object types: `block`, `pushable`, `ghost` (with a `group`), `stele` and `plaque` (with `text`, `gloss`, `readZ` and optional `reveals`), `evidence`, `fragile`, `trap`.
+Object types: `block`, `pushable` (add `fixed` to stop it being pushed, `floats` to make it a raft), `ghost` (with a `group`), `stele` and `plaque` (with `text`, `gloss`, `readZ` and optional `reveals`), `evidence`, `fragile`, `trap`, `wheel` (with an `action`: the room, water level and rate it sets, and `drain` seconds for a wrong wheel) and `patrol` (with a `path` of waypoints and a `speed`).
 
-## Next (part 2, from the Story Bible's production plan)
+Room options: `water` (starting level), `flood` (`delay`, `to`, `rate`), `dark`, `map` (position on the mosaic map). Exits can be `locked`: shut from this side until someone comes through from the other.
 
-- The rest of the 'Uyun Musa wing: sluices, water routing and the flash-flood room
-- Rook's patrolling crews
+## Next
+
 - Rope and Lower, and Hold and Pass cooperation
-- Survey Kit mapping and the mosaic-style map
-- Saving to localStorage
-- A simple in-browser room editor
+- A simple in-browser room editor, so the rest of Nebo can be built quickly
+- Sound and music

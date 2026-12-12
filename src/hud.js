@@ -67,7 +67,7 @@ export function drawHud(ctx, g) {
   ctx.fillStyle = '#c9b48f'
   ctx.fillText(`Evidence ${g.fragments} / ${g.totalFragments}`, VIEW_W - 12, y0 + 40)
   ctx.fillStyle = '#8f7a5c'
-  ctx.fillText('H help · N notebook', VIEW_W - 12, y0 + 54)
+  ctx.fillText('H help · N notebook · M map', VIEW_W - 12, y0 + 54)
   ctx.textAlign = 'left'
 }
 
@@ -123,11 +123,16 @@ export function drawTitle(ctx, g) {
   ctx.fillText('A mystery hidden for 2,500 years', VIEW_W / 2, 190)
   ctx.font = `12px ${SERIF}`
   ctx.fillStyle = '#c9b48f'
-  ctx.fillText('Mount Nebo · 1888 · Vertical slice, part 1', VIEW_W / 2, 225)
+  ctx.fillText("Mount Nebo · 1888 · Vertical slice: the Pilgrims' Road and the Springs of Moses", VIEW_W / 2, 225)
   if (Math.floor(g.time * 2) % 2 === 0) {
     ctx.fillStyle = GOLD
     ctx.font = `bold 14px ${SERIF}`
-    ctx.fillText('Press ENTER to begin', VIEW_W / 2, 268)
+    ctx.fillText(g.hasSave ? 'Press ENTER to continue' : 'Press ENTER to begin', VIEW_W / 2, 262)
+  }
+  if (g.hasSave) {
+    ctx.fillStyle = '#c9b48f'
+    ctx.font = `11px ${SERIF}`
+    ctx.fillText('or N for a new game', VIEW_W / 2, 282)
   }
   ctx.textAlign = 'left'
 }
@@ -136,11 +141,11 @@ const HELP = [
   ['Arrows / WASD', 'Move'],
   ['Space', 'Jump'],
   ['Tab or Q', 'Switch between Samir and Elias'],
-  ['E', 'Read an inscription (Elias only)'],
+  ['E', 'Read (Elias) · turn a wheel or survey (Samir)'],
   ['C', 'Leg-up: Elias climbs onto Samir, or climbs down'],
-  ['N', 'Notebook'],
+  ['N / M', 'Notebook / mosaic map'],
   ['R', 'Restart the room'],
-  ['M', 'Spectrum colour mode on / off'],
+  ['K', 'Spectrum colour mode on / off'],
   ['Enter or X', 'Skip a message'],
 ]
 
@@ -201,4 +206,111 @@ export function drawNotebook(ctx, g) {
   }
   g.notebookHeight = cy + g.notebookScroll - (y + 52)
   ctx.restore()
+}
+
+// The map is drawn as a mosaic: surveyed rooms are laid in tesserae, rooms you've only
+// passed through are faint outlines, and the rest is blank.
+const MAP_TONES = {
+  nebo: ['#c99a63', '#b8884f', '#d6ab74', '#a97b48'],
+  moon: ['#5d6f94', '#4f6085', '#6a7da3', '#45557a'],
+  basin: ['#3f8f9e', '#4b9faa', '#357f8c', '#5aa9b0'],
+}
+
+function hash(a, b) {
+  const n = Math.sin(a * 127.1 + b * 311.7) * 43758.5453
+  return n - Math.floor(n)
+}
+
+export function drawMap(ctx, g) {
+  const x0 = 40
+  const y0 = 16
+  const w = VIEW_W - 80
+  const h = VIEW_H - HUD_H - 28
+  panel(ctx, x0, y0, w, h, '#2a1c12', GOLD)
+  for (let y = y0 + 4; y < y0 + h - 4; y += 8) {
+    for (let x = x0 + 4; x < x0 + w - 4; x += 8) {
+      ctx.fillStyle = hash(x, y) > 0.5 ? '#33231a' : '#2d1f15'
+      ctx.fillRect(x, y, 7, 7)
+    }
+  }
+  ctx.fillStyle = GOLD
+  ctx.font = `bold 15px ${SERIF}`
+  ctx.fillText("Mount Nebo · the Pilgrims' Road and 'Uyun Musa", x0 + 16, y0 + 24)
+  ctx.font = `italic 10px ${SERIF}`
+  ctx.fillStyle = '#c9b48f'
+  ctx.fillText('Surveyed rooms are laid in mosaic. Samir surveys with E. M or Esc to close.', x0 + 16, y0 + 40)
+
+  const rooms = [...g.rooms.values()]
+  const minX = Math.min(...rooms.map((r) => r.map[0]))
+  const minY = Math.min(...rooms.map((r) => r.map[1]))
+  const cw = 118
+  const ch = 58
+  const ox = x0 + 40
+  const oy = y0 + 54
+  const centre = (r) => [ox + (r.map[0] - minX) * cw + 48, oy + (r.map[1] - minY) * ch + 21]
+
+  // Passages between rooms you have seen
+  for (const r of rooms) {
+    if (!r.visited) continue
+    for (const e of r.exits) {
+      const t = g.room(e.to)
+      if (!t || !t.visited || e.locked) continue
+      const [ax, ay] = centre(r)
+      const [bx, by] = centre(t)
+      const steps = Math.max(1, Math.floor(Math.hypot(bx - ax, by - ay) / 7))
+      for (let i = 0; i <= steps; i++) {
+        ctx.fillStyle = '#c9a24a'
+        ctx.fillRect(ax + ((bx - ax) * i) / steps - 2, ay + ((by - ay) * i) / steps - 2, 4, 4)
+      }
+    }
+  }
+
+  for (const r of rooms) {
+    if (!r.visited) continue
+    const [cx, cy] = centre(r)
+    const rx = cx - 48
+    const ry = cy - 21
+    if (r.surveyed) {
+      const tones = MAP_TONES[r.palette] || MAP_TONES.nebo
+      for (let y = 0; y < 42; y += 6) {
+        for (let x = 0; x < 96; x += 6) {
+          ctx.fillStyle = tones[Math.floor(hash(rx + x, ry + y) * tones.length)]
+          ctx.fillRect(rx + x + 0.5, ry + y + 0.5, 5, 5)
+        }
+      }
+      ctx.strokeStyle = GOLD
+      ctx.lineWidth = 1
+      ctx.strokeRect(rx - 0.5, ry - 0.5, 97, 43)
+    } else {
+      ctx.setLineDash([3, 3])
+      ctx.strokeStyle = '#8f7a5c'
+      ctx.strokeRect(rx + 0.5, ry + 0.5, 95, 41)
+      ctx.setLineDash([])
+    }
+    ctx.font = `10px ${SERIF}`
+    const name = r.surveyed ? r.name : '? unsurveyed'
+    const tw = ctx.measureText(name).width
+    ctx.fillStyle = 'rgba(20,13,8,0.75)'
+    ctx.fillRect(cx - tw / 2 - 3, cy + 6, tw + 6, 13)
+    ctx.fillStyle = r.surveyed ? '#f3e7cc' : '#a08a6a'
+    ctx.textAlign = 'center'
+    ctx.fillText(name, cx, cy + 16)
+    ctx.textAlign = 'left'
+
+    // Where are Samir and Elias?
+    g.chars.forEach((c, i) => {
+      if (c.room !== r.id) return
+      ctx.fillStyle = c.kind === 'samir' ? '#7d5d3c' : '#ebe1c8'
+      ctx.beginPath()
+      ctx.arc(cx - 8 + i * 16, cy - 6, 5, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.strokeStyle = '#1a120c'
+      ctx.stroke()
+      ctx.fillStyle = c.kind === 'samir' ? '#f3e7cc' : '#2a1c12'
+      ctx.font = `bold 8px ${SERIF}`
+      ctx.textAlign = 'center'
+      ctx.fillText(c.short[0], cx - 8 + i * 16, cy - 3)
+      ctx.textAlign = 'left'
+    })
+  }
 }

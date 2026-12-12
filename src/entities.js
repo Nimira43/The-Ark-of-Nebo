@@ -20,6 +20,21 @@ export function makeObject(def) {
       o.material ??= 'crate'
       o.vz = 0
       break
+    case 'wheel':
+      o.turned = false
+      o.angle = 0
+      o.spin = 0
+      break
+    case 'patrol':
+      o.w = 0.6
+      o.d = 0.6
+      o.h = 1.7
+      o.leg = 0
+      o.wait = 0
+      o.walkT = 0
+      o.faceLeft = false
+      o.faceBack = false
+      break
     case 'ghost':
       o.revealed = false
       o.revealT = 0
@@ -48,6 +63,7 @@ export function isSolid(o) {
     case 'block':
     case 'pushable':
     case 'stele':
+    case 'wheel':
       return true
     case 'ghost':
       return o.revealed

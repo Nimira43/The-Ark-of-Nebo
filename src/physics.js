@@ -59,7 +59,7 @@ export function moveAxis(world, ent, axis, delta, depth = 0) {
   }
 
   // Push a single crate.
-  if (ent.canPush && depth === 0 && blockers.length === 1 && blockers[0].type === 'pushable') {
+  if (ent.canPush && depth === 0 && blockers.length === 1 && blockers[0].type === 'pushable' && !blockers[0].fixed) {
     const crate = blockers[0]
     const moved = moveAxis(world, crate, axis, delta * 0.6, 1)
     if (Math.abs(moved) > 1e-6) {
@@ -137,4 +137,20 @@ export function groundBelow(world, ent) {
     if (top <= ent.z + 0.02 && top > best) best = top
   }
   return best
+}
+
+// Raise a floating object, lifting anyone standing on it. Returns the distance moved.
+export function liftObject(world, o, dz) {
+  const room = world.room(o.room)
+  const riders = world.chars.filter(
+    (c) => c.room === o.room && !c.dead && !c.riding && Math.abs(c.z - (o.z + o.h)) < 0.06 && overlapsXY(c, o),
+  )
+  const solids = room.solidsFor(o, world.chars).filter((s) => !riders.includes(s))
+  if (hitsAt(o, solids, o.x, o.y, o.z + dz).length) return 0
+  o.z += dz
+  for (const c of riders) {
+    const cs = room.solidsFor(c, world.chars)
+    if (!hitsAt(c, cs, c.x, c.y, o.z + o.h).length) c.z = o.z + o.h
+  }
+  return dz
 }

@@ -3,7 +3,8 @@ import { Input } from './input.js'
 import { Room, OPPOSITE } from './room.js'
 import { Character } from './character.js'
 import { ROOMS, START, INTRO } from './rooms.js'
-import { moveAxis, applyGravity, hitsAt, overlaps } from './physics.js'
+import { moveAxis, applyGravity, hitsAt, overlaps, overlapsXY, liftObject } from './physics.js'
+import { saveGame, loadGame, hasSave, clearSave } from './save.js'
 import { Renderer } from './render.js'
 
 const UP = ['ArrowUp', 'KeyW']
@@ -32,6 +33,8 @@ export class Game {
     this.time = 0
     this.spectrum = false
     this.tips = new Set()
+    this.shake = 0
+    this.hasSave = hasSave()
     this.renderer = new Renderer(this)
 
     for (const c of this.chars) this.room(c.room).takeSnapshot()
@@ -86,7 +89,7 @@ export class Game {
     requestAnimationFrame(frame)
   }
 
-  // ---------------------------------------------------------------- messages
+  // messages
 
   say(speaker, text) {
     this.messages.push({ speaker, text })
@@ -105,17 +108,29 @@ export class Game {
     this.msg = m
   }
 
-  // ---------------------------------------------------------------- update
+  // update
 
   update(dt) {
     this.time += dt
     const inp = this.input
 
     if (this.mode === 'title') {
+      if (inp.wasPressed('KeyN') && this.hasSave) {
+        clearSave()
+        this.hasSave = false
+      }
       if (inp.wasPressed('Enter', 'Space', 'NumpadEnter')) {
         this.mode = 'play'
-        for (const [s, t] of INTRO) this.say(s, t)
+        if (this.hasSave && loadGame(this)) {
+          this.say('Tip', 'Welcome back. Your notebook and map are as you left them.')
+          this.startFlood(this.room(this.viewChar.room))
+        } else for (const [s, t] of INTRO) this.say(s, t)
       }
+      return
+    }
+
+    if (this.mode === 'map') {
+      if (inp.wasPressed('KeyM', 'Escape')) this.mode = 'play'
       return
     }
 
@@ -137,7 +152,8 @@ export class Game {
       this.mode = 'notebook'
       this.notebookScroll = 0
     }
-    if (inp.wasPressed('KeyM')) this.spectrum = !this.spectrum
+    if (inp.wasPressed('KeyM')) this.mode = 'map'
+    if (inp.wasPressed('KeyK')) this.spectrum = !this.spectrum
     if (inp.wasPressed('Enter', 'KeyX', 'NumpadEnter') && this.msg) this.nextMessage()
     if (this.msg) {
       this.msg.t -= dt
@@ -146,7 +162,7 @@ export class Game {
 
     if (inp.wasPressed('Tab', 'KeyQ')) this.switchCharacter()
     if (inp.wasPressed('KeyC')) this.toggleLegUp()
-    if (inp.wasPressed('KeyE')) this.tryRead()
+    if (inp.wasPressed('KeyE')) this.tryUse()
     if (inp.wasPressed('KeyR') && !this.viewChar.dead) this.kill(this.viewChar, true)
 
     const ctrl = this.viewChar
@@ -178,11 +194,84 @@ export class Game {
       const impact = applyGravity(this, c, dt)
       if (impact > 6 && c.kind === 'elias') this.puff(c, 6, '#d9c3a0')
       if (c.z < DEATH_Z) this.kill(c)
+      this.updateBreath(c, room, dt)
+      this.updateSurvey(c, room, dt)
+      if (c.caughtT > 0) c.caughtT -= dt
     }
 
+    this.updateWater(dt)
     this.updateObjects(room, dt)
     if (!ctrl.dead) this.checkExit(ctrl)
     this.updateParticles(dt)
+    this.shake = Math.max(0, this.shake - dt)
+  }
+
+  // water
+
+  // Water levels move towards their targets in every room, even off screen, so a
+  // sluice opened in one room is still filling another when you get there.
+  updateWater(dt) {
+    for (const room of this.rooms.values()) {
+      const diff = room.waterTarget - room.water
+      if (Math.abs(diff) > 1e-4) room.water += Math.sign(diff) * Math.min(Math.abs(diff), room.waterRate * dt)
+
+      if (room.drainT > 0) {
+        room.drainT -= dt
+        if (room.drainT <= 0) {
+          room.waterTarget = 0
+          room.waterRate = 0.35
+        }
+      }
+
+      const f = room.flood
+      if (!f) continue
+      if (f.state === 'rumble') {
+        f.t -= dt
+        if (room.id === this.viewChar.room) this.shake = 0.15
+        if (f.t <= 0) {
+          f.state = 'rising'
+          room.waterTarget = f.to
+          room.waterRate = f.rate
+        }
+      } else if (f.state === 'rising' && room.water >= f.to - 1e-3) {
+        f.state = 'full'
+      }
+    }
+  }
+
+  startFlood(room) {
+    const f = room.flood
+    if (!f || f.state !== 'ready') return
+    f.state = 'rumble'
+    f.t = f.delay
+    this.say(this.viewChar.short, "Hear that rumble? Water's coming! Get up high, now!")
+  }
+
+  // A flooded room drains once nobody is left in it, ready to catch the next visitor.
+  resetFloodIfEmpty(room) {
+    if (!room.flood || this.chars.some((c) => c.room === room.id)) return
+    room.flood.state = 'ready'
+    room.water = 0
+    room.waterTarget = 0
+  }
+
+  depthAt(c) {
+    return this.room(c.room).water - c.z
+  }
+
+  updateBreath(c, room, dt) {
+    const max = 2
+    if (c.breath === undefined) c.breath = max
+    if (room.water > c.z + c.h - 0.2) {
+      c.breath -= dt
+      if (c.breath <= 0) {
+        c.breath = max
+        this.say(c.short, c.kind === 'elias' ? 'Glub...' : 'Too... deep...')
+        this.kill(c)
+      }
+    } else {
+      c.breath = Math.min(max, c.breath + dt * 2)
+    }
   }
 
   moveControlled(c, dt) {
@@ -221,7 +310,8 @@ export class Game {
     if (screenX > 0.01) c.faceLeft = false
     c.faceBack = screenY < -0.01
 
-    const speed = c.speed * (this.combined ? 0.8 : 1)
+    const wading = this.depthAt(c) > 0.3
+    const speed = c.speed * (this.combined ? 0.8 : 1) * (wading ? 0.6 : 1)
     const before = { x: c.x, y: c.y, z: c.z }
     moveAxis(this, c, 'x', dx * speed * dt)
     moveAxis(this, c, 'y', dy * speed * dt)
@@ -284,7 +374,19 @@ export class Game {
     if (back.side === 'w') [c.x, c.y] = [0.05, back.at + 0.5 - c.d / 2]
     if (back.side === 'e') [c.x, c.y] = [to.w - c.w - 0.05, back.at + 0.5 - c.d / 2]
     c.setEntry()
+    if (back.locked) {
+      back.locked = false
+      to.rebuild()
+      this.say(
+        c.short,
+        c.kind === 'samir'
+          ? "The sealed door! It opens from this side. A shortcut back to the Pilgrims' Road."
+          : 'Well I never: the sealed door opens from this side. A shortcut back to the road!',
+      )
+    }
     to.takeSnapshot()
+    this.resetFloodIfEmpty(from)
+    this.startFlood(to)
     this.particles = this.particles.filter((q) => q.room !== from.id || this.chars.some((o) => o.room === from.id))
 
     if (!to.visited) {
@@ -296,9 +398,18 @@ export class Game {
         else this.say(who, text)
       }
     }
+    if (c.kind === 'samir' && !to.surveyed) {
+      const visited = [...this.rooms.values()].filter((r) => r.visited).length
+      if (visited >= 3)
+        this.tip(
+          'survey',
+          'Samir can survey a room for the map: press E away from inscriptions and wheels, and keep still. M opens the map.',
+        )
+    }
+    saveGame(this)
   }
 
-  // ---------------------------------------------------------------- abilities
+  // abilities
 
   switchCharacter() {
     if (this.combined) {
@@ -388,21 +499,33 @@ export class Game {
     return !hitsAt(e, solids, s.x, s.y, s.z + s.h + EPS).length
   }
 
-  tryRead() {
+  // E does what makes sense where you stand: read, turn a wheel, or (for Samir) survey the room.
+  tryUse() {
     const reader = this.combined ? this.elias : this.activeChar
     const room = this.room(reader.room)
     let best = null
     let bestD = 1.7
     for (const o of room.objects) {
-      if (o.type !== 'stele' && o.type !== 'plaque') continue
+      if (o.type !== 'stele' && o.type !== 'plaque' && o.type !== 'wheel') continue
       const d = Math.hypot(o.x + o.w / 2 - reader.cx, o.y + o.d / 2 - reader.cy)
       if (d < bestD) {
         best = o
         bestD = d
       }
     }
-    if (!best) return
 
+    if (!best) {
+      if (reader.kind === 'samir' && !this.combined) this.startSurvey(reader, room)
+      return
+    }
+    if (best.type === 'wheel') {
+      this.turnWheel(reader, room, best)
+      return
+    }
+    this.read(reader, room, best)
+  }
+
+  read(reader, room, best) {
     if (!reader.canRead) {
       this.say('Samir', 'Squiggles and birds. This one needs Elias.')
       return
@@ -423,6 +546,59 @@ export class Game {
       this.notebook.push({ kind: 'Clue', title: best.title, text: `${best.text}. ${best.gloss}` })
     }
     if (best.reveals) this.reveal(room, best.reveals)
+    saveGame(this)
+  }
+
+  turnWheel(c, room, w) {
+    if (c.kind !== 'samir' || this.combined) {
+      this.say('Elias', "It won't budge an inch. This needs Samir's arms, not mine.")
+      return
+    }
+    if (w.turned) {
+      this.say('Samir', 'Rusted solid again. It has done its work.')
+      return
+    }
+    const a = w.action
+    const target = this.room(a.room)
+    w.spin = 1.2
+    target.waterTarget = a.level
+    target.waterRate = a.rate
+    if (a.drain) {
+      // The wrong wheel: water floods in, then drains away.
+      target.drainT = a.drain
+      this.shake = 0.4
+      this.say('Samir', 'Water! Wrong wheel, wrong wheel!')
+      return
+    }
+    w.turned = true
+    for (const o of room.objects) if (o.type === 'wheel') o.turned = true
+    this.shake = 0.5
+    this.say('Samir', 'There! Hear that? Water, running through the old channels. Towards the cistern hall, I think.')
+    saveGame(this)
+  }
+
+  startSurvey(c, room) {
+    if (room.surveyed) {
+      this.say('Samir', 'Already surveyed this one.')
+      return
+    }
+    if (!c.onGround) return
+    c.surveyT = 1.2
+    this.say('Samir', 'Hold still... measuring...')
+  }
+
+  updateSurvey(c, room, dt) {
+    if (!(c.surveyT > 0)) return
+    if (c.moving || !c.onGround) {
+      c.surveyT = 0
+      return
+    }
+    c.surveyT -= dt
+    if (c.surveyT <= 0) {
+      room.surveyed = true
+      this.say('Samir', `${room.name}: surveyed. It's on the map now. (M)`)
+      saveGame(this)
+    }
   }
 
   reveal(room, group) {
@@ -449,7 +625,7 @@ export class Game {
     }
   }
 
-  // ---------------------------------------------------------------- objects
+  // objects
 
   updateObjects(room, dt) {
     for (const o of room.objects) {
@@ -476,8 +652,22 @@ export class Game {
       }
 
       if (o.type === 'pushable') {
-        applyGravity(this, o, dt)
+        if (o.floats && room.water > o.z + 0.15) {
+          // Buoyant: ride the water up, carrying anyone standing on it.
+          const target = room.water - 0.2
+          if (o.z < target - 0.005) liftObject(this, o, Math.min(target - o.z, 1.2 * dt))
+          o.vz = 0
+        } else {
+          applyGravity(this, o, dt)
+        }
       }
+
+      if (o.type === 'wheel' && o.spin > 0) {
+        o.spin -= dt
+        o.angle += dt * 6
+      }
+
+      if (o.type === 'patrol') this.updatePatrol(room, o, dt)
 
       if ((o.type === 'fragile' || o.type === 'trap') && !o.broken && o.timer >= 0) {
         o.timer -= dt
@@ -508,6 +698,63 @@ export class Game {
     }
   }
 
+  updatePatrol(room, o, dt) {
+    if (o.wait > 0) {
+      o.wait -= dt
+      o.walkT = 0
+    } else {
+      const [tx, ty] = o.path[o.leg]
+      const dx = tx - o.x
+      const dy = ty - o.y
+      const dist = Math.hypot(dx, dy)
+      const step = o.speed * dt
+      if (dist <= step) {
+        o.x = tx
+        o.y = ty
+        o.leg = (o.leg + 1) % o.path.length
+        o.wait = 0.8
+      } else {
+        o.x += (dx / dist) * step
+        o.y += (dy / dist) * step
+        o.walkT += dt
+        const sx = dx - dy
+        if (Math.abs(sx) > 0.01) o.faceLeft = sx < 0
+        o.faceBack = dx + dy < -0.01
+      }
+    }
+
+    for (const c of this.chars) {
+      if (c.room !== room.id || c.dead || c.riding || c.caughtT > 0) continue
+      const near = Math.hypot(c.cx - (o.x + o.w / 2), c.cy - (o.y + o.d / 2)) < 0.62
+      if (near && c.z < o.z + o.h && c.z + c.h > o.z) this.caught(c)
+    }
+  }
+
+  caught(c) {
+    const lines = [
+      "Oi! This is Mr Crane's dig. Out you go.",
+      'Back the way you came, and stay there!',
+      'Mr Rook said no visitors. That means you.',
+    ]
+    this.say("Rook's man", lines[Math.floor(Math.random() * lines.length)])
+    if (this.combined) {
+      this.combined = false
+      this.elias.riding = false
+      this.sendToEntry(this.elias)
+    }
+    this.sendToEntry(c)
+    c.caughtT = 1.5
+  }
+
+  sendToEntry(c) {
+    c.room = c.entry.room
+    c.x = c.entry.x
+    c.y = c.entry.y
+    c.z = c.entry.z
+    c.vz = 0
+    c.onGround = false
+  }
+
   collect(room, o) {
     o.collected = true
     this.fragments++
@@ -532,10 +779,11 @@ export class Game {
     if (this.fragments === this.totalFragments) {
       this.say(
         'Elias',
-        'Five fragments. Ashdown was right to come here, Samir. Whatever the Journey describes, it starts on this mountain.',
+        `All ${this.totalFragments} fragments. Ashdown was right to come here, Samir. Whatever the Journey describes, it starts on this mountain.`,
       )
-      this.say('Tip', 'That completes part 1 of the vertical slice. The Springs of Moses come next.')
+      this.say('Tip', 'That completes the vertical slice. Thank you for playing.')
     }
+    saveGame(this)
   }
 
   crumble(room, o) {
@@ -557,7 +805,7 @@ export class Game {
     }
   }
 
-  // ---------------------------------------------------------------- death and reset
+  // death and reset
 
   kill(c, quiet = false) {
     if (c.dead) return
@@ -581,9 +829,12 @@ export class Game {
     c.dead = false
     c.onGround = false
     c.riding = false
+    c.breath = 2
+    c.surveyT = 0
+    this.startFlood(room)
   }
 
-  // ---------------------------------------------------------------- particles
+  // particles
 
   puff(c, n, color) {
     for (let i = 0; i < n; i++) {

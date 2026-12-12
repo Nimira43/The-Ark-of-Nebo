@@ -3,9 +3,9 @@ import { makeProjector } from './iso.js'
 import { depthSort } from './sort.js'
 import { isFloorLevel } from './entities.js'
 import { PALETTES, MATERIALS } from './palette.js'
-import { drawCharacter } from './sprites.js'
+import { drawCharacter, drawPatrol } from './sprites.js'
 import { groundBelow } from './physics.js'
-import { drawHud, drawMessage, drawTitle, drawHelp, drawNotebook } from './hud.js'
+import { drawHud, drawMessage, drawTitle, drawHelp, drawNotebook, drawMap } from './hud.js'
 
 function poly(ctx, pts, fill, stroke) {
   ctx.beginPath()
@@ -57,6 +57,7 @@ export class Renderer {
     if (g.msg) drawMessage(ctx, g.msg)
     if (g.mode === 'help') drawHelp(ctx)
     if (g.mode === 'notebook') drawNotebook(ctx, g)
+    if (g.mode === 'map') drawMap(ctx, g)
   }
 
   drawWorld(room) {
@@ -73,9 +74,12 @@ export class Renderer {
     ctx.clip()
     ctx.fillStyle = pal.bg
     ctx.fillRect(0, 0, VIEW_W, VIEW_H - HUD_H)
+    if (g.shake > 0) ctx.translate((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3)
 
     this.drawWalls(room)
     this.drawFloor(room)
+    const L = room.water
+    if (L > 0.001) this.drawWaterSurface(room, L)
 
     const items = []
     for (const o of room.objects) {
@@ -91,10 +95,16 @@ export class Renderer {
 
     for (const it of depthSort(items, p)) {
       if (it.isChar) this.drawChar(it)
+      else if (it.type === 'patrol') this.drawPatrolMan(it)
       else if (it.type === 'evidence') this.drawEvidence(it)
-      else this.drawBox(it, this.materialFor(it), it.type === 'ghost' ? Math.min(1, it.revealT / 0.8) : 1)
+      else {
+        this.drawBox(it, this.materialFor(it), it.type === 'ghost' ? Math.min(1, it.revealT / 0.8) : 1)
+        if (it.type === 'wheel') this.drawWheel(it)
+      }
+      if (L > it.z + 0.01 && it.type !== 'evidence') this.drawSubmerged(it, L)
     }
 
+    if (L > 0.001) this.drawWaterFront(room, L)
     this.drawParticles(room)
     if (room.dark) this.drawDarkness(room)
     if (g.spectrum) {
@@ -110,6 +120,7 @@ export class Renderer {
     if (o.type === 'ghost') return MATERIALS.ghost
     if (o.type === 'stele') return MATERIALS.stele
     if (o.type === 'pushable') return MATERIALS.crate
+    if (o.type === 'wheel') return MATERIALS[this.pal.stone]
     const name = o.material === 'stone' ? this.pal.stone : o.material
     return MATERIALS[name] || MATERIALS.stone
   }
@@ -151,7 +162,7 @@ export class Renderer {
         arch.push(pt(0.5 + Math.cos(t) * 0.42, z + 1.6 + Math.sin(t) * 0.45))
       }
       arch.push(pt(0.08, z + 1.6))
-      poly(ctx, arch, '#0b0705', pal.wallTop)
+      poly(ctx, arch, e.locked ? pal.wallLine : '#0b0705', pal.wallTop)
     }
 
     // Plaques carved into the walls
@@ -272,6 +283,108 @@ export class Renderer {
     ctx.globalAlpha = 1
   }
 
+  drawWaterSurface(room, L) {
+    const { ctx, p } = this
+    const t = this.game.time
+    poly(ctx, [p(0, 0, L), p(room.w, 0, L), p(room.w, room.d, L), p(0, room.d, L)], 'rgba(58,142,166,0.42)')
+    ctx.globalAlpha = 0.45
+    for (let i = 0; i < 18; i++) {
+      const u = (i * 0.37 + t * 0.15) % 1
+      const v = ((i * 0.61) % 1) * 0.9 + 0.05
+      const x = u * room.w
+      const y = v * room.d
+      line(ctx, p(x, y, L), p(x + 0.35, y, L), '#bfeaf0')
+    }
+    ctx.globalAlpha = 1
+    line(ctx, p(room.w, 0, L), p(room.w, room.d, L), 'rgba(190,234,240,0.6)')
+    line(ctx, p(0, room.d, L), p(room.w, room.d, L), 'rgba(190,234,240,0.6)')
+  }
+
+  // The two front faces of the body of water, so the room reads as filled rather than floored.
+  drawWaterFront(room, L) {
+    const { ctx, p } = this
+    const fill = 'rgba(40,120,145,0.32)'
+    poly(ctx, [p(room.w, 0, 0), p(room.w, room.d, 0), p(room.w, room.d, L), p(room.w, 0, L)], fill)
+    poly(ctx, [p(0, room.d, 0), p(room.w, room.d, 0), p(room.w, room.d, L), p(0, room.d, L)], fill)
+  }
+
+  // Tint whatever part of an object is under the water line.
+  drawSubmerged(b, L) {
+    const { ctx, p } = this
+    const tint = 'rgba(38,118,140,0.45)'
+    if (b.isChar || b.type === 'patrol') {
+      const cx = b.x + b.w / 2
+      const cy = b.y + b.d / 2
+      const w = p(cx, cy, Math.min(L, b.z + b.h))
+      const f = p(cx, cy, b.z)
+      ctx.fillStyle = tint
+      ctx.fillRect(w.x - 10, w.y, 20, f.y - w.y + 3)
+      ctx.strokeStyle = 'rgba(200,240,248,0.7)'
+      ctx.lineWidth = 1
+      ctx.beginPath()
+      ctx.ellipse(w.x, w.y, 10, 3.5, 0, 0, Math.PI * 2)
+      ctx.stroke()
+      return
+    }
+    const x2 = b.x + b.w
+    const y2 = b.y + b.d
+    const top = Math.min(b.z + b.h, L)
+    poly(ctx, [p(b.x, y2, b.z), p(x2, y2, b.z), p(x2, y2, top), p(b.x, y2, top)], tint)
+    poly(ctx, [p(x2, b.y, b.z), p(x2, y2, b.z), p(x2, y2, top), p(x2, b.y, top)], tint)
+    if (b.z + b.h <= L) poly(ctx, [p(b.x, b.y, top), p(x2, b.y, top), p(x2, y2, top), p(b.x, y2, top)], tint)
+    else {
+      line(ctx, p(b.x, y2, L), p(x2, y2, L), 'rgba(200,240,248,0.7)')
+      line(ctx, p(x2, b.y, L), p(x2, y2, L), 'rgba(200,240,248,0.7)')
+    }
+  }
+
+  drawWheel(w) {
+    const { ctx, p } = this
+    // The glyph carved on the base: a sword, or a fish.
+    const y2 = w.y + w.d
+    const g = (u, zz) => p(w.x + u, y2, w.z + zz)
+    if (w.glyph === 'sword') {
+      line(ctx, g(0.5, 0.1), g(0.5, 0.6), '#e2bd4c', 2)
+      line(ctx, g(0.36, 0.42), g(0.64, 0.42), '#e2bd4c', 2)
+    } else {
+      const c = g(0.45, 0.35)
+      ctx.strokeStyle = '#7fd0d8'
+      ctx.lineWidth = 1.5
+      ctx.beginPath()
+      ctx.ellipse(c.x, c.y, 5, 2.5, 0, 0, Math.PI * 2)
+      ctx.stroke()
+      line(ctx, g(0.62, 0.35), g(0.75, 0.45), '#7fd0d8', 1.5)
+      line(ctx, g(0.62, 0.35), g(0.75, 0.25), '#7fd0d8', 1.5)
+    }
+    // The wheel itself, upright on the base
+    const c = p(w.x + w.w / 2, w.y + w.d / 2, w.z + w.h + 0.42)
+    ctx.strokeStyle = w.turned ? '#6b5a44' : '#4a3a2a'
+    ctx.lineWidth = 2.5
+    ctx.beginPath()
+    ctx.arc(c.x, c.y, 9, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.lineWidth = 1.5
+    for (let k = 0; k < 4; k++) {
+      const a = w.angle + (k * Math.PI) / 4
+      ctx.beginPath()
+      ctx.moveTo(c.x - Math.cos(a) * 9, c.y - Math.sin(a) * 9)
+      ctx.lineTo(c.x + Math.cos(a) * 9, c.y + Math.sin(a) * 9)
+      ctx.stroke()
+    }
+    ctx.fillStyle = '#2e2218'
+    ctx.fillRect(c.x - 1.5, c.y - 1.5, 3, 3)
+  }
+
+  drawPatrolMan(o) {
+    const { ctx, p } = this
+    const s = p(o.x + o.w / 2, o.y + o.d / 2, o.z)
+    ctx.fillStyle = 'rgba(0,0,0,0.28)'
+    ctx.beginPath()
+    ctx.ellipse(s.x, s.y, 9, 4.5, 0, 0, Math.PI * 2)
+    ctx.fill()
+    drawPatrol(ctx, o, s.x, s.y + 2)
+  }
+
   drawChar(c) {
     const g = this.game
     const { ctx, p } = this
@@ -295,6 +408,25 @@ export class Renderer {
       air: !c.onGround && !c.riding,
       hatPop: c.hatPop,
     })
+
+    const head = s.y - c.h * ZS - 4
+    if (c.surveyT > 0) {
+      const f = 1 - c.surveyT / 1.2
+      ctx.fillStyle = 'rgba(20,13,8,0.8)'
+      ctx.fillRect(s.x - 14, head - 14, 28, 5)
+      ctx.fillStyle = '#e8c15a'
+      ctx.fillRect(s.x - 13, head - 13, 26 * f, 3)
+    }
+    if (c.breath !== undefined && c.breath < 2) {
+      for (let k = 0; k < 4; k++) {
+        if (c.breath < (k + 1) * 0.5 - 0.5) continue
+        ctx.strokeStyle = '#d8f4fa'
+        ctx.lineWidth = 1
+        ctx.beginPath()
+        ctx.arc(s.x - 9 + k * 6, head - 10, 2.2, 0, Math.PI * 2)
+        ctx.stroke()
+      }
+    }
 
     const active = g.combined ? c.kind === 'samir' || c.kind === 'elias' : c === g.activeChar
     if (active && !(g.combined && c.kind === 'samir')) {

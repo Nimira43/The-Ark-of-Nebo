@@ -120,3 +120,48 @@ export function drawCharacter(ctx, c, sx, sy, o = {}) {
   else drawSamir(ctx, o)
   ctx.restore()
 }
+
+// One of Rook's hired workmen: flat cap, waistcoat, shirtsleeves, a pick over the shoulder.
+function drawWorkman(ctx, o) {
+  const [l1, l2] = legs(o)
+  const arm = o.moving ? Math.sin(o.walkT * 13) * 2.2 : 0
+  rect(ctx, -4.5, -14 - l1, 3.5, 13, '#3c3a44')
+  rect(ctx, 1, -14 - l2, 3.5, 13, '#35333c')
+  rect(ctx, -5, -3 - l1, 4.5, 3, '#1e1a16')
+  rect(ctx, 0.5, -3 - l2, 5, 3, '#1e1a16')
+  // Pick handle and head, behind the body
+  ctx.strokeStyle = '#7a5a36'
+  ctx.lineWidth = 1.6
+  ctx.beginPath()
+  ctx.moveTo(-8, -18)
+  ctx.lineTo(4, -40)
+  ctx.stroke()
+  ctx.strokeStyle = '#8a8f96'
+  ctx.lineWidth = 2
+  ctx.beginPath()
+  ctx.moveTo(-1, -42)
+  ctx.lineTo(9, -37)
+  ctx.stroke()
+  rect(ctx, -9, -29 - arm, 3.5, 12, '#d8d0c0')
+  rect(ctx, -7, -30, 14, 17, '#d8d0c0')
+  rect(ctx, -7, -30, 14, 12, '#4a3b33')
+  if (!o.back) rect(ctx, -1, -29, 2, 10, '#d8d0c0')
+  rect(ctx, 5.5, -29 + arm, 3.5, 12, '#cfc6b4')
+  rect(ctx, 5.5, -17 + arm, 3.5, 2.5, '#c9946a')
+  circle(ctx, 0, -35, 5, '#c9946a')
+  if (!o.back) {
+    rect(ctx, 2.2, -36.2, 1.2, 1.2, '#24160c')
+    rect(ctx, 0.5, -32.6, 4.5, 1.4, '#6a4a2a')
+  }
+  // Flat cap
+  rect(ctx, -5.5, -41, 11, 4, '#55504a')
+  rect(ctx, o.back ? -7.5 : 1, -38, 6.5, 1.6, '#45403a')
+}
+
+export function drawPatrol(ctx, o, sx, sy) {
+  ctx.save()
+  ctx.translate(Math.round(sx), Math.round(sy))
+  ctx.scale(o.faceLeft ? -1 : 1, 1)
+  drawWorkman(ctx, { moving: o.wait <= 0, walkT: o.walkT, back: o.faceBack })
+  ctx.restore()
+}
