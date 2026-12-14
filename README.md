@@ -21,7 +21,8 @@ Then open the address Vite prints (usually http://localhost:5173).
 | Arrows / WASD | Move (screen directions; press two together to walk along a wall) |
 | Space | Jump |
 | Tab or Q | Switch between Samir and Elias |
-| E | Elias: read an inscription. Samir: turn a wheel, or survey the room (away from anything else) |
+| E | Use whatever is nearest: read (Elias), turn a wheel or tie a rope (Samir), pull a lever (either), or survey the room (Samir, away from anything else) |
+| Up at a rope | Climb it. Down to descend, Space to let go |
 | C | Leg-up: Elias climbs onto Samir's shoulders, or climbs down |
 | N | Notebook |
 | M | Mosaic map |
@@ -78,11 +79,36 @@ Five more rooms and three more fragments, reached through the west door of the C
 | The Flood Channel | The flash flood: a race up the steps, with a detour for evidence |
 | 'Uyun Musa: the Spring | The monks' spring from the pilgrim's diary; the one-way shortcut home |
 
+## Part 3: rope, gates and the room editor
+
+Two more rooms and two more fragments, through the east door of the Spring. Ten fragments in all.
+
+- **Rope and Lower:** Samir climbs to a ledge and ties a rope to an iron ring (E). Anyone can then climb it: walk into it and hold Up.
+- **Hold and Pass:** a heavy pressure plate lifts a portcullis while Samir stands on it. Elias is too light to hold it, but he can slip through and pull the lever on the far side to lock the gate open. The gate never drops on anyone standing under it.
+
+| Room | Shows off |
+|---|---|
+| The Well Shaft | Samir climbs, ties the rope; Elias climbs up after him |
+| The Guardians' Gate | "One holds, the other passes through" |
+
+### The room editor
+
+Run `npm run dev` and open `/editor.html` (usually http://localhost:5173/editor.html).
+
+- Pick a room from the list, or make a new one. Change its size, palette, darkness, water level and map position under **Room**.
+- Choose a tool and click in the room. Blocks stack on top of whatever you click. Right-click deletes. With **Select**, the arrow keys move the selection (Shift for half a tile), Q and A raise or lower it, and Delete removes it.
+- Fine-tune any object by editing its JSON under **Selected object** (texts, ids, which plate a gate listens to, a wheel's action, a patrol's path and so on).
+- Edit the doors under **Exits**.
+- **Samir start** and **Elias start** set where they appear when you playtest.
+- **Playtest this room** opens the game in a new tab, starting in that room, with saving switched off.
+- Edits are kept in the browser. To make a room part of the game, copy its **Room JSON** into the `ROOMS` list in `src/rooms.js` (replacing the old version if it's an existing room).
+
 ## Project layout
 
 ```
 src/
-  main.js        boot
+  main.js        boot (and playtest mode)
+  editor.js      the room editor (editor.html)
   game.js        game state, update loop, abilities, rooms, death and reset
   physics.js     AABB collision, step-up, pushing, riders, gravity
   room.js        room loading, static collision (floor, walls, doors), snapshots
@@ -105,12 +131,13 @@ Rooms live in `src/rooms.js`. Each has a size (`w` by `d` tiles), a palette, exi
 World axes: x runs down-right on screen, y runs down-left, z is up. The back walls are the `n` (y = 0) and `w` (x = 0) edges.
 A door's `at` is the tile index along its wall and `z` the height of its threshold. Every door needs a matching door, on the opposite side, in the room it leads to.
 
-Object types: `block`, `pushable` (add `fixed` to stop it being pushed, `floats` to make it a raft), `ghost` (with a `group`), `stele` and `plaque` (with `text`, `gloss`, `readZ` and optional `reveals`), `evidence`, `fragile`, `trap`, `wheel` (with an `action`: the room, water level and rate it sets, and `drain` seconds for a wrong wheel) and `patrol` (with a `path` of waypoints and a `speed`).
+The quickest way to make rooms is the editor (above). By hand:
+
+Object types: `block`, `pushable` (add `fixed` to stop it being pushed, `floats` to make it a raft), `ghost` (with a `group`), `stele` and `plaque` (with `text`, `gloss`, `readZ` and optional `reveals`), `evidence`, `fragile`, `trap`, `wheel` (with an `action`: the room, water level and rate it sets, and `drain` seconds for a wrong wheel), `patrol` (with a `path` of waypoints and a `speed`), `rope` (hangs from `z + h` down to `z`; `ledge` is the side the ledge is on), `plate` (`heavy: false` lets Elias work it too), `gate` (with the `plate` id that lifts it) and `lever` (with the `gate` id it locks open).
 
 Room options: `water` (starting level), `flood` (`delay`, `to`, `rate`), `dark`, `map` (position on the mosaic map). Exits can be `locked`: shut from this side until someone comes through from the other.
 
 ## Next
 
-- Rope and Lower, and Hold and Pass cooperation
-- A simple in-browser room editor, so the rest of Nebo can be built quickly
 - Sound and music
+- The other three wings of Mount Nebo: Siyagha, Mukhayyat and Pisgah

@@ -39,6 +39,28 @@ export function makeObject(def) {
       o.revealed = false
       o.revealT = 0
       break
+    case 'rope':
+      // Hangs from an anchor ring at the top (z + h). `ledge` is the side the ledge is on.
+      o.w = 0.4
+      o.d = 0.4
+      o.tied = false
+      o.ledge ??= 'n'
+      break
+    case 'plate':
+      o.h = 0.06
+      o.heavy ??= true
+      o.pressed = false
+      break
+    case 'gate':
+      o.lift = 0
+      o.locked = false
+      break
+    case 'lever':
+      o.w = 0.4
+      o.d = 0.4
+      o.h = 0.7
+      o.pulled = false
+      break
     case 'stele':
     case 'plaque':
       o.read = false
@@ -64,7 +86,11 @@ export function isSolid(o) {
     case 'pushable':
     case 'stele':
     case 'wheel':
+    case 'plate':
+    case 'lever':
       return true
+    case 'gate':
+      return o.lift < 1.75
     case 'ghost':
       return o.revealed
     case 'fragile':

@@ -13,23 +13,35 @@ const LEFT = ['ArrowLeft', 'KeyA']
 const RIGHT = ['ArrowRight', 'KeyD']
 
 export class Game {
-  constructor(canvas) {
+  // options.playtest: a room definition from the editor. The game starts straight in that room,
+  // with saving switched off.
+  constructor(canvas, options = {}) {
     this.canvas = canvas
     this.ctx = canvas.getContext('2d')
     this.input = new Input()
-    this.rooms = new Map(ROOMS.map((d) => [d.id, new Room(d)]))
-    this.chars = [new Character('samir', START.samir), new Character('elias', START.elias)]
+    const test = options.playtest || null
+    const defs = test ? [...ROOMS.filter((d) => d.id !== test.id), test] : ROOMS
+    this.playtest = !!test
+    this.noSave = !!test
+    this.rooms = new Map(defs.map((d) => [d.id, new Room(d)]))
+    let start = START
+    if (test) {
+      const st = test.start || {}
+      const at = (v, fx, fy) => ({ room: test.id, x: v ? v[0] : fx, y: v ? v[1] : fy, z: v ? v[2] || 0 : 0 })
+      start = { samir: at(st.samir, 1, 1), elias: at(st.elias, 2.2, 1) }
+    }
+    this.chars = [new Character('samir', start.samir), new Character('elias', start.elias)]
     this.active = 0
     this.combined = false
     this.notebook = []
     this.notebookScroll = 0
     this.notebookHeight = 0
     this.fragments = 0
-    this.totalFragments = ROOMS.reduce((n, r) => n + (r.objects || []).filter((o) => o.type === 'evidence').length, 0)
+    this.totalFragments = defs.reduce((n, r) => n + (r.objects || []).filter((o) => o.type === 'evidence').length, 0)
     this.messages = []
     this.msg = null
     this.particles = []
-    this.mode = 'title'
+    this.mode = test ? 'play' : 'title'
     this.time = 0
     this.spectrum = false
     this.tips = new Set()
@@ -38,7 +50,12 @@ export class Game {
     this.renderer = new Renderer(this)
 
     for (const c of this.chars) this.room(c.room).takeSnapshot()
-    this.room(START.samir.room).visited = true
+    this.room(start.samir.room).visited = true
+    if (test)
+      this.say(
+        'Tip',
+        `Playtesting ${test.name || test.id}. Saving is off. Edit the room in the editor and reload this tab to try again.`,
+      )
 
     this.resize()
     addEventListener('resize', () => this.resize())
@@ -191,6 +208,10 @@ export class Game {
         this.seatRider()
         continue
       }
+      if (c.climbing) {
+        c.onGround = false
+        continue
+      }
       const impact = applyGravity(this, c, dt)
       if (impact > 6 && c.kind === 'elias') this.puff(c, 6, '#d9c3a0')
       if (c.z < DEATH_Z) this.kill(c)
@@ -276,6 +297,11 @@ export class Game {
 
   moveControlled(c, dt) {
     const inp = this.input
+    if (c.climbing) {
+      this.climb(c, dt)
+      return
+    }
+    if (!this.combined && inp.isDown(...UP) && this.tryGrabRope(c)) return
     let dx = 0
     let dy = 0
     if (inp.isDown(...UP)) {
@@ -364,6 +390,7 @@ export class Game {
 
   enterRoom(c, from, exit) {
     const to = this.room(exit.to)
+    if (!to) return
     const back = to.exits.find((e) => e.to === from.id && e.side === OPPOSITE[exit.side])
     if (!back) return
     c.room = to.id
@@ -506,7 +533,8 @@ export class Game {
     let best = null
     let bestD = 1.7
     for (const o of room.objects) {
-      if (o.type !== 'stele' && o.type !== 'plaque' && o.type !== 'wheel') continue
+      if (!['stele', 'plaque', 'wheel', 'lever', 'rope'].includes(o.type)) continue
+      if (o.type === 'rope' && (o.tied || Math.abs(reader.z - (o.z + o.h)) > 0.35)) continue
       const d = Math.hypot(o.x + o.w / 2 - reader.cx, o.y + o.d / 2 - reader.cy)
       if (d < bestD) {
         best = o
@@ -520,6 +548,14 @@ export class Game {
     }
     if (best.type === 'wheel') {
       this.turnWheel(reader, room, best)
+      return
+    }
+    if (best.type === 'lever') {
+      this.pullLever(reader, room, best)
+      return
+    }
+    if (best.type === 'rope') {
+      this.tieRope(reader, room, best)
       return
     }
     this.read(reader, room, best)
@@ -668,6 +704,8 @@ export class Game {
       }
 
       if (o.type === 'patrol') this.updatePatrol(room, o, dt)
+      if (o.type === 'plate') o.pressed = this.plateWeighed(room, o)
+      if (o.type === 'gate') this.updateGate(room, o, dt)
 
       if ((o.type === 'fragile' || o.type === 'trap') && !o.broken && o.timer >= 0) {
         o.timer -= dt
@@ -696,6 +734,133 @@ export class Game {
         this.tip('fragile', "Rotten floor! Samir's too heavy for it. Elias is light enough to cross.")
       }
     }
+  }
+
+  // ropes, plates, gates, levers
+
+  tieRope(c, room, rope) {
+    if (c.kind !== 'samir' || this.combined) {
+      this.say('Elias', "Knots were never my strong suit. That's a job for Samir.")
+      return
+    }
+    rope.tied = true
+    this.say('Samir', 'Tied fast. That will hold the Doctor, and then some. Walk into it and press Up to climb.')
+    saveGame(this)
+  }
+
+  ropeAt(c) {
+    const room = this.room(c.room)
+    return room.objects.find(
+      (o) =>
+        o.type === 'rope' &&
+        o.tied &&
+        c.x < o.x + o.w + 0.15 &&
+        c.x + c.w > o.x - 0.15 &&
+        c.y < o.y + o.d + 0.15 &&
+        c.y + c.d > o.y - 0.15 &&
+        c.z < o.z + o.h - 0.1 &&
+        c.z >= o.z - 0.05,
+    )
+  }
+
+  tryGrabRope(c) {
+    const rope = this.ropeAt(c)
+    if (!rope) return false
+    c.climbing = rope
+    c.vz = 0
+    // Hang on the open side of the rope, away from the ledge.
+    c.x = rope.x + rope.w / 2 - c.w / 2
+    c.y = rope.y + rope.d / 2 - c.d / 2
+    if (rope.ledge === 'n') c.y = rope.y + 0.01
+    if (rope.ledge === 'w') c.x = rope.x + 0.01
+    if (rope.ledge === 's') c.y = rope.y + rope.d - c.d - 0.01
+    if (rope.ledge === 'e') c.x = rope.x + rope.w - c.w - 0.01
+    c.faceBack = rope.ledge === 'n' || rope.ledge === 'w'
+    this.tip('rope', 'Up and Down to climb. Space lets go.')
+    return true
+  }
+
+  climb(c, dt) {
+    const inp = this.input
+    const rope = c.climbing
+    const room = this.room(c.room)
+    const solids = room.solidsFor(c, this.chars)
+    const top = rope.z + rope.h
+    const speed = c.kind === 'samir' ? 1.8 : 1.1
+    c.moving = false
+
+    if (inp.wasPressed('Space')) {
+      c.climbing = null
+      return
+    }
+    if (inp.isDown(...UP)) {
+      c.moving = true
+      c.walkT += dt
+      if (c.z >= top - 0.02) {
+        // Step off onto the ledge.
+        const off = { n: [0, -0.7], s: [0, 0.7], w: [-0.7, 0], e: [0.7, 0] }[rope.ledge]
+        const nx = c.x + off[0]
+        const ny = c.y + off[1]
+        if (!hitsAt(c, solids, nx, ny, top + EPS).length) {
+          c.x = nx
+          c.y = ny
+          c.z = top + EPS
+          c.climbing = null
+        }
+        return
+      }
+      const nz = Math.min(top, c.z + speed * dt)
+      if (!hitsAt(c, solids, c.x, c.y, nz).length) c.z = nz
+    } else if (inp.isDown(...DOWN)) {
+      c.moving = true
+      c.walkT += dt
+      const nz = c.z - speed * dt
+      if (hitsAt(c, solids, c.x, c.y, nz).length || nz <= rope.z) c.climbing = null
+      else c.z = nz
+    }
+  }
+
+  plateWeighed(room, plate) {
+    const top = plate.z + plate.h
+    const on = (o) => Math.abs(o.z - top) < 0.06 && overlapsXY(o, plate)
+    for (const c of this.chars) {
+      if (c.room !== room.id || c.dead) continue
+      if (on(c) && (c.heavy || !plate.heavy)) return true
+    }
+    return room.objects.some((o) => o.type === 'pushable' && on(o))
+  }
+
+  updateGate(room, g, dt) {
+    const plate = room.objects.find((o) => o.id === g.plate)
+    const open = g.locked || (plate && plate.pressed)
+    const target = open ? 2 : 0
+    if (g.lift === target) return
+    if (!open) {
+      // Never drop the gate on anyone standing under it.
+      const under = this.chars.some((c) => c.room === room.id && !c.dead && overlapsXY(c, g) && c.z < g.z + g.h)
+      if (under) return
+    }
+    const was = g.lift
+    g.lift = Math.max(0, Math.min(2, g.lift + Math.sign(target - g.lift) * 3 * dt))
+    if (was === 0 && g.lift > 0) this.shake = 0.12
+  }
+
+  pullLever(c, room, lever) {
+    if (lever.pulled) {
+      this.say(c.short, "It's jammed in place now. The gate will stay up.")
+      return
+    }
+    lever.pulled = true
+    const gate = room.objects.find((o) => o.id === lever.gate)
+    if (gate) gate.locked = true
+    this.shake = 0.3
+    this.say(
+      c.short,
+      c.kind === 'elias'
+        ? 'There! The counterweight has caught. The gate will stay up now.'
+        : 'That will hold it open.',
+    )
+    saveGame(this)
   }
 
   updatePatrol(room, o, dt) {
@@ -747,6 +912,7 @@ export class Game {
   }
 
   sendToEntry(c) {
+    c.climbing = null
     c.room = c.entry.room
     c.x = c.entry.x
     c.y = c.entry.y
@@ -831,6 +997,7 @@ export class Game {
     c.riding = false
     c.breath = 2
     c.surveyT = 0
+    c.climbing = null
     this.startFlood(room)
   }
 

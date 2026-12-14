@@ -3,7 +3,21 @@
 
 const KEY = 'ark-of-nebo-save-v1'
 
-const OBJECT_FIELDS = ['x', 'y', 'z', 'revealed', 'read', 'collected', 'broken', 'turned', 'leg']
+const OBJECT_FIELDS = [
+  'x',
+  'y',
+  'z',
+  'revealed',
+  'read',
+  'collected',
+  'broken',
+  'turned',
+  'leg',
+  'tied',
+  'pulled',
+  'locked',
+  'lift',
+]
 const CHAR_FIELDS = ['room', 'x', 'y', 'z', 'faceLeft', 'faceBack']
 
 function pick(o, fields) {
@@ -29,6 +43,7 @@ export function clearSave() {
 }
 
 export function saveGame(g) {
+  if (g.noSave) return
   const data = {
     version: 1,
     active: g.active,

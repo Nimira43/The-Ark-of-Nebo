@@ -97,6 +97,10 @@ export class Renderer {
       if (it.isChar) this.drawChar(it)
       else if (it.type === 'patrol') this.drawPatrolMan(it)
       else if (it.type === 'evidence') this.drawEvidence(it)
+      else if (it.type === 'rope') this.drawRope(it)
+      else if (it.type === 'gate') this.drawGate(it)
+      else if (it.type === 'lever') this.drawLever(it)
+      else if (it.type === 'plate') this.drawPlate(it)
       else {
         this.drawBox(it, this.materialFor(it), it.type === 'ghost' ? Math.min(1, it.revealT / 0.8) : 1)
         if (it.type === 'wheel') this.drawWheel(it)
@@ -373,6 +377,84 @@ export class Renderer {
     }
     ctx.fillStyle = '#2e2218'
     ctx.fillRect(c.x - 1.5, c.y - 1.5, 3, 3)
+  }
+
+  drawRope(r) {
+    const { ctx, p } = this
+    const cx = r.x + r.w / 2
+    const cy = r.y + r.d / 2
+    const topZ = r.z + r.h
+    // The anchor ring
+    const ring = p(cx, cy, topZ + 0.05)
+    ctx.strokeStyle = '#3a3835'
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.ellipse(ring.x, ring.y, 4, 2.5, 0, 0, Math.PI * 2)
+    ctx.stroke()
+    if (!r.tied) {
+      // A coil waiting on the ledge
+      ctx.strokeStyle = '#c8a46a'
+      ctx.lineWidth = 2
+      for (let k = 0; k < 3; k++) {
+        ctx.beginPath()
+        ctx.ellipse(ring.x + 7, ring.y - 2 - k * 1.5, 5, 2.5, 0, 0, Math.PI * 2)
+        ctx.stroke()
+      }
+      return
+    }
+    const a = p(cx, cy, topZ)
+    const b = p(cx, cy, r.z)
+    const sway = Math.sin(this.game.time * 1.7) * 1.2
+    ctx.strokeStyle = '#c8a46a'
+    ctx.lineWidth = 2.5
+    ctx.beginPath()
+    ctx.moveTo(a.x, a.y)
+    ctx.quadraticCurveTo(a.x + sway, (a.y + b.y) / 2, b.x + sway * 0.5, b.y)
+    ctx.stroke()
+    ctx.fillStyle = '#a8844a'
+    for (let k = 1; k < 6; k++) {
+      const t = k / 6
+      ctx.fillRect(a.x + sway * t - 2, a.y + (b.y - a.y) * t - 1, 4, 2)
+    }
+  }
+
+  drawGate(g) {
+    const { ctx, p } = this
+    const b = { ...g, z: g.z + g.lift }
+    this.drawBox(b, MATERIALS.iron, 1)
+    // Iron bars on the two visible faces
+    const x2 = b.x + b.w
+    const y2 = b.y + b.d
+    for (let u = 0.15; u < Math.max(b.w, b.d) - 0.05; u += 0.22) {
+      if (u < b.w) line(ctx, p(b.x + u, y2, b.z), p(b.x + u, y2, b.z + b.h), '#8a857c', 1.5)
+      if (u < b.d) line(ctx, p(x2, b.y + u, b.z), p(x2, b.y + u, b.z + b.h), '#7a756c', 1.5)
+    }
+  }
+
+  drawLever(l) {
+    const { ctx, p } = this
+    this.drawBox({ ...l, h: 0.3 }, MATERIALS.iron, 1)
+    const base = p(l.x + l.w / 2, l.y + l.d / 2, l.z + 0.3)
+    const tip = l.pulled
+      ? p(l.x + l.w / 2 + 0.35, l.y + l.d / 2, l.z + 0.45)
+      : p(l.x + l.w / 2 - 0.25, l.y + l.d / 2, l.z + 0.95)
+    line(ctx, base, tip, '#7a5a36', 3)
+    ctx.fillStyle = '#b33a26'
+    ctx.beginPath()
+    ctx.arc(tip.x, tip.y, 3, 0, Math.PI * 2)
+    ctx.fill()
+  }
+
+  drawPlate(pl) {
+    const { ctx, p } = this
+    const b = pl.pressed ? { ...pl, h: 0.02 } : pl
+    this.drawBox(b, MATERIALS.plate, 1)
+    const c = p(pl.x + pl.w / 2, pl.y + pl.d / 2, b.z + b.h)
+    ctx.strokeStyle = pl.pressed ? '#f2cf5a' : '#6b5436'
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    ctx.ellipse(c.x, c.y, 7, 3.5, 0, 0, Math.PI * 2)
+    ctx.stroke()
   }
 
   drawPatrolMan(o) {

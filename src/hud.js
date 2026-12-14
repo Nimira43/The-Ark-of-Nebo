@@ -141,7 +141,8 @@ const HELP = [
   ['Arrows / WASD', 'Move'],
   ['Space', 'Jump'],
   ['Tab or Q', 'Switch between Samir and Elias'],
-  ['E', 'Read (Elias) · turn a wheel or survey (Samir)'],
+  ['E', 'Use: read, turn wheels, tie ropes, pull levers, survey'],
+  ['Up at a rope', 'Climb it (Down to descend, Space lets go)'],
   ['C', 'Leg-up: Elias climbs onto Samir, or climbs down'],
   ['N / M', 'Notebook / mosaic map'],
   ['R', 'Restart the room'],
@@ -150,23 +151,23 @@ const HELP = [
 ]
 
 export function drawHelp(ctx) {
-  panel(ctx, 110, 50, VIEW_W - 220, 250, 'rgba(20,13,8,0.96)', GOLD)
+  panel(ctx, 110, 40, VIEW_W - 220, 280, 'rgba(20,13,8,0.96)', GOLD)
   ctx.fillStyle = GOLD
   ctx.font = `bold 18px ${SERIF}`
   ctx.textAlign = 'center'
-  ctx.fillText('Controls', VIEW_W / 2, 80)
+  ctx.fillText('Controls', VIEW_W / 2, 68)
   ctx.textAlign = 'left'
   HELP.forEach(([k, v], i) => {
     ctx.font = `bold 12px ${SERIF}`
     ctx.fillStyle = GOLD
-    ctx.fillText(k, 140, 110 + i * 19)
+    ctx.fillText(k, 140, 96 + i * 19)
     ctx.font = `12px ${SERIF}`
     ctx.fillStyle = '#efe4cc'
-    ctx.fillText(v, 260, 110 + i * 19)
+    ctx.fillText(v, 250, 96 + i * 19)
   })
   ctx.fillStyle = '#8f7a5c'
   ctx.font = `italic 11px ${SERIF}`
-  ctx.fillText('Press H or Esc to close', 140, 288)
+  ctx.fillText('Press H or Esc to close', 140, 306)
 }
 
 export function drawNotebook(ctx, g) {

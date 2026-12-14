@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="/TheFavicon.png">
+    <title>The Ark of Nebo · Room editor</title>
+    <style>
+      :root {
+        --bg: #120c08;
+        --panel: #1e150e;
+        --line: #4a3826;
+        --gold: #e8c15a;
+        --text: #efe4cc;
+        --muted: #a08a6a;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          13px Georgia,
+          'Times New Roman',
+          serif;
+      }
+      body {
+        display: flex;
+        gap: 12px;
+        padding: 12px;
+      }
+      #stage {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        min-width: 0;
+      }
+      canvas {
+        display: block;
+        border: 1px solid var(--line);
+        cursor: crosshair;
+      }
+      #status {
+        margin-top: 8px;
+        color: var(--muted);
+        font-style: italic;
+      }
+      aside {
+        width: 360px;
+        flex-shrink: 0;
+        overflow-y: auto;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        padding: 12px 14px;
+      }
+      h1 {
+        font-size: 18px;
+        color: var(--gold);
+        margin: 0 0 4px;
+      }
+      h2 {
+        font-size: 13px;
+        color: var(--gold);
+        margin: 16px 0 6px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+      label {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin: 4px 0;
+      }
+      input,
+      select,
+      textarea {
+        background: #120c08;
+        color: var(--text);
+        border: 1px solid var(--line);
+        font:
+          12px ui-monospace,
+          Consolas,
+          monospace;
+        padding: 3px 5px;
+      }
+      input[type='number'] {
+        width: 70px;
+      }
+      input[type='text'] {
+        width: 190px;
+      }
+      textarea {
+        width: 100%;
+        min-height: 110px;
+        resize: vertical;
+      }
+      button {
+        background: #33241a;
+        color: var(--text);
+        border: 1px solid var(--line);
+        padding: 4px 9px;
+        font:
+          12px Georgia,
+          serif;
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: var(--gold);
+      }
+      button.on {
+        background: #5a3f1c;
+        border-color: var(--gold);
+        color: var(--gold);
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        margin: 6px 0;
+      }
+      .hint {
+        color: var(--muted);
+        font-size: 11px;
+        font-style: italic;
+        margin: 4px 0;
+      }
+      .brush input {
+        width: 52px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="stage">
+      <canvas id="view" tabindex="0"></canvas>
+      <div id="status"></div>
+    </div>
+    <aside>
+      <h1>Room editor</h1>
+      <div class="hint">
+        Left-click to place or select · right-click to delete · arrows move the selection (Shift: half a tile) · Q / A
+        raise or lower it · Delete removes it · Esc deselects
+      </div>
+
+      <h2>Room</h2>
+      <label
+        >Edit room
+        <select id="roomSelect"></select
+      ></label>
+      <label>id <input id="rId" type="text" /></label>
+      <label>name <input id="rName" type="text" /></label>
+      <label
+        >width × depth
+        <span><input id="rW" type="number" min="2" max="12" /> <input id="rD" type="number" min="2" max="12" /></span
+      ></label>
+      <label
+        >palette
+        <select id="rPalette">
+          <option>nebo</option>
+          <option>moon</option>
+          <option>basin</option>
+        </select></label
+      >
+      <label>dark <input id="rDark" type="checkbox" /></label>
+      <label>water level <input id="rWater" type="number" step="0.05" min="0" /></label>
+      <label
+        >map position <span><input id="rMapX" type="number" /> <input id="rMapY" type="number" /></span
+      ></label>
+      <div class="row">
+        <button id="applyRoom">Apply room settings</button><button id="newRoom">New empty room</button>
+      </div>
+
+      <h2>Tools</h2>
+      <div class="row" id="tools"></div>
+      <div class="row brush">
+        <label>w <input id="bW" type="number" step="0.5" min="0.1" value="1" /></label>
+        <label>d <input id="bD" type="number" step="0.5" min="0.1" value="1" /></label>
+        <label>h <input id="bH" type="number" step="0.5" min="0.1" value="1" /></label>
+      </div>
+      <div class="hint">
+        The brush size is used by Block and Ghost. Other tools use sensible sizes you can change afterwards.
+      </div>
+
+      <h2>Selected object</h2>
+      <textarea id="selJson" spellcheck="false" placeholder="Select something with the Select tool"></textarea>
+      <div class="row">
+        <button id="applySel">Apply</button><button id="dupSel">Duplicate</button><button id="delSel">Delete</button>
+      </div>
+
+      <h2>Exits</h2>
+      <textarea id="exitsJson" spellcheck="false"></textarea>
+      <div class="hint">
+        side: n, w (back walls) or s, e (front). at: tile index along that wall. z: threshold height. to: room id.
+        locked: opens from the far side only.
+      </div>
+      <div class="row"><button id="applyExits">Apply exits</button></div>
+
+      <h2>Room JSON</h2>
+      <textarea id="roomJson" spellcheck="false"></textarea>
+      <div class="hint">Paste this into src/rooms.js to make it permanent, or paste a room here and press Load.</div>
+      <div class="row">
+        <button id="copyJson">Copy</button><button id="loadJson">Load from text</button
+        ><button id="download">Download .json</button>
+      </div>
+
+      <h2>Play</h2>
+      <div class="row"><button id="playtest">Playtest this room</button></div>
+      <div class="hint">
+        Opens the game in a new tab, starting in this room. Place Samir and Elias with their tools first.
+      </div>
+    </aside>
+    <script type="module" src="/src/editor.js"></script>
+  </body>
+</html>
