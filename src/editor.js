@@ -37,7 +37,7 @@ const TOOLS = [
   ['elias', 'Elias start'],
 ]
 
-// state
+// ------------------------------------------------------------------ state
 
 let rooms = loadRooms()
 let def = rooms.get(ROOMS[0].id)
@@ -66,7 +66,7 @@ function persist() {
   }
 }
 
-// canvas and renderer
+// ------------------------------------------------------------------ canvas and renderer
 
 const canvas = $('view')
 const ctx = canvas.getContext('2d')
@@ -112,7 +112,7 @@ function rebuild() {
   syncPanel()
 }
 
-// picking
+// ------------------------------------------------------------------ picking
 
 function toBase(e) {
   const r = canvas.getBoundingClientRect()
@@ -182,7 +182,7 @@ function key(o) {
   return o.x + o.w + o.y + o.d + o.z + o.h
 }
 
-// editing
+// ------------------------------------------------------------------ editing
 
 function nextId(prefix) {
   const used = new Set()
@@ -346,7 +346,7 @@ function changed() {
   rebuild()
 }
 
-// input
+// ------------------------------------------------------------------ input
 
 canvas.addEventListener('contextmenu', (e) => e.preventDefault())
 canvas.addEventListener('mousemove', (e) => {
@@ -410,7 +410,7 @@ addEventListener('keydown', (e) => {
   changed()
 })
 
-// panel
+// ------------------------------------------------------------------ panel
 
 function buildTools() {
   const box = $('tools')
@@ -574,7 +574,7 @@ function alertBad(err) {
   setStatus(`That didn't parse: ${err.message}`)
 }
 
-// drawing
+// ------------------------------------------------------------------ drawing
 
 function drawOverlay() {
   const p = makeProjector(preview)
@@ -684,7 +684,7 @@ function frame(now) {
   requestAnimationFrame(frame)
 }
 
-// go
+// ------------------------------------------------------------------ go
 
 resize()
 buildTools()

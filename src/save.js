@@ -4,6 +4,7 @@
 const KEY = 'ark-of-nebo-save-v1'
 
 const OBJECT_FIELDS = [
+  'absent',
   'x',
   'y',
   'z',
@@ -50,11 +51,14 @@ export function saveGame(g) {
     fragments: g.fragments,
     notebook: g.notebook,
     tips: [...g.tips],
+    flags: [...g.flags],
+    ended: !!g.ended,
     chars: g.chars.map((c) => ({ ...pick(c, CHAR_FIELDS), entry: c.entry })),
     rooms: [...g.rooms.values()].map((r) => ({
       id: r.id,
       visited: r.visited,
       surveyed: r.surveyed,
+      fired: r.fired,
       water: r.flood || r.drainT > 0 ? 0 : r.waterTarget,
       locked: r.exits.map((e) => !!e.locked),
       objects: r.objects.map((o) => ({ id: o.id, ...pick(o, OBJECT_FIELDS) })),
@@ -81,12 +85,15 @@ export function loadGame(g) {
   g.fragments = data.fragments
   g.notebook = data.notebook || []
   g.tips = new Set(data.tips || [])
+  g.flags = new Set(data.flags || [])
+  g.ended = !!data.ended
 
   for (const saved of data.rooms) {
     const r = g.room(saved.id)
     if (!r) continue
     r.visited = saved.visited
     r.surveyed = saved.surveyed
+    r.fired = !!saved.fired
     r.water = saved.water
     r.waterTarget = saved.water
     saved.locked.forEach((l, i) => {

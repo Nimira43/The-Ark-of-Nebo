@@ -2,7 +2,7 @@ import { VIEW_W, VIEW_H, DEATH_Z, EPS } from './config.js'
 import { Input } from './input.js'
 import { Room, OPPOSITE } from './room.js'
 import { Character } from './character.js'
-import { ROOMS, START, INTRO } from './rooms.js'
+import { ROOMS, START, INTRO, DEDUCTIONS } from './rooms.js'
 import { moveAxis, applyGravity, hitsAt, overlaps, overlapsXY, liftObject } from './physics.js'
 import { saveGame, loadGame, hasSave, clearSave } from './save.js'
 import { Renderer } from './render.js'
@@ -34,6 +34,10 @@ export class Game {
     this.active = 0
     this.combined = false
     this.notebook = []
+    this.flags = new Set()
+    this.nbSel = 0
+    this.nbMark = -1
+    this.ending = null
     this.notebookScroll = 0
     this.notebookHeight = 0
     this.fragments = 0
@@ -51,6 +55,7 @@ export class Game {
 
     for (const c of this.chars) this.room(c.room).takeSnapshot()
     this.room(start.samir.room).visited = true
+    this.checkSeals()
     if (test)
       this.say(
         'Tip',
@@ -106,7 +111,7 @@ export class Game {
     requestAnimationFrame(frame)
   }
 
-  // messages
+  // ---------------------------------------------------------------- messages
 
   say(speaker, text) {
     this.messages.push({ speaker, text })
@@ -125,7 +130,7 @@ export class Game {
     this.msg = m
   }
 
-  // update
+  // ---------------------------------------------------------------- update
 
   update(dt) {
     this.time += dt
@@ -140,6 +145,7 @@ export class Game {
         this.mode = 'play'
         if (this.hasSave && loadGame(this)) {
           this.say('Tip', 'Welcome back. Your notebook and map are as you left them.')
+          this.checkSeals()
           this.startFlood(this.room(this.viewChar.room))
         } else for (const [s, t] of INTRO) this.say(s, t)
       }
@@ -157,17 +163,33 @@ export class Game {
     }
 
     if (this.mode === 'notebook') {
-      if (inp.wasPressed('KeyN', 'Escape')) this.mode = 'play'
-      const max = Math.max(0, this.notebookHeight - 250)
-      if (inp.isDown(...UP)) this.notebookScroll = Math.max(0, this.notebookScroll - 200 * dt)
-      if (inp.isDown(...DOWN)) this.notebookScroll = Math.min(max, this.notebookScroll + 200 * dt)
+      if (inp.wasPressed('KeyN', 'Escape')) {
+        this.mode = 'play'
+        this.nbMark = -1
+      }
+      const n = this.notebook.length
+      if (n) {
+        if (inp.wasPressed(...UP)) this.nbSel = (this.nbSel + n - 1) % n
+        if (inp.wasPressed(...DOWN)) this.nbSel = (this.nbSel + 1) % n
+        if (inp.wasPressed('Enter', 'Space', 'NumpadEnter')) this.markClue()
+      }
+      return
+    }
+
+    if (this.mode === 'ending') {
+      this.ending.t += dt
+      if (this.ending.t > 6 && inp.wasPressed('Enter', 'Space', 'NumpadEnter', 'Escape')) {
+        this.mode = 'play'
+        this.ending = null
+      }
       return
     }
 
     if (inp.wasPressed('KeyH')) this.mode = 'help'
     if (inp.wasPressed('KeyN')) {
       this.mode = 'notebook'
-      this.notebookScroll = 0
+      this.nbSel = Math.max(0, Math.min(this.nbSel, this.notebook.length - 1))
+      this.nbMark = -1
     }
     if (inp.wasPressed('KeyM')) this.mode = 'map'
     if (inp.wasPressed('KeyK')) this.spectrum = !this.spectrum
@@ -227,7 +249,7 @@ export class Game {
     this.shake = Math.max(0, this.shake - dt)
   }
 
-  // water
+  // ---------------------------------------------------------------- water
 
   // Water levels move towards their targets in every room, even off screen, so a
   // sluice opened in one room is still filling another when you get there.
@@ -411,9 +433,11 @@ export class Game {
           : 'Well I never: the sealed door opens from this side. A shortcut back to the road!',
       )
     }
+    this.runEnterEvents(to)
     to.takeSnapshot()
     this.resetFloodIfEmpty(from)
     this.startFlood(to)
+    if (to.ending && !this.ended) this.startEnding()
     this.particles = this.particles.filter((q) => q.room !== from.id || this.chars.some((o) => o.room === from.id))
 
     if (!to.visited) {
@@ -436,7 +460,7 @@ export class Game {
     saveGame(this)
   }
 
-  // abilities
+  // ---------------------------------------------------------------- abilities
 
   switchCharacter() {
     if (this.combined) {
@@ -576,12 +600,22 @@ export class Game {
     }
 
     this.say('Inscription', best.text)
+    if (best.requires && !this.flags.has(best.requires)) {
+      // An Understood gate: the words make sense only once you've worked something out.
+      this.say('Elias', best.notYet || "I can read the words, but I don't yet see what they're telling me.")
+      this.tip(
+        'deduce',
+        'Some clues only make sense together. In the notebook (N), pick two with Enter to connect them.',
+      )
+      return
+    }
     this.say('Elias', best.gloss)
     if (!best.read) {
       best.read = true
-      this.notebook.push({ kind: 'Clue', title: best.title, text: `${best.text}. ${best.gloss}` })
+      this.notebook.push({ id: best.id, kind: 'Clue', title: best.title, text: `${best.text}. ${best.gloss}` })
     }
     if (best.reveals) this.reveal(room, best.reveals)
+    if (best.sets) this.flags.add(best.sets)
     saveGame(this)
   }
 
@@ -614,6 +648,10 @@ export class Game {
   }
 
   startSurvey(c, room) {
+    if (room.unmappable) {
+      this.say('Samir', "The measurements won't add up. Every time I check, the walls are somewhere else.")
+      return
+    }
     if (room.surveyed) {
       this.say('Samir', 'Already surveyed this one.')
       return
@@ -661,7 +699,7 @@ export class Game {
     }
   }
 
-  // objects
+  // ---------------------------------------------------------------- objects
 
   updateObjects(room, dt) {
     for (const o of room.objects) {
@@ -736,7 +774,93 @@ export class Game {
     }
   }
 
-  // ropes, plates, gates, levers
+  // ---------------------------------------------------------------- notebook deductions
+
+  markClue() {
+    const i = this.nbSel
+    if (this.nbMark < 0) {
+      this.nbMark = i
+      return
+    }
+    if (this.nbMark === i) {
+      this.nbMark = -1
+      return
+    }
+    const a = this.notebook[this.nbMark]
+    const b = this.notebook[i]
+    this.nbMark = -1
+    this.deduce(a, b)
+  }
+
+  deduce(a, b) {
+    const d = DEDUCTIONS.find((x) => (x.a === a.id && x.b === b.id) || (x.a === b.id && x.b === a.id))
+    if (!d) {
+      this.say('Elias', "No... I can't see a connection between those two.")
+      this.mode = 'play'
+      return
+    }
+    if (this.flags.has(d.id)) {
+      this.say('Elias', 'Yes, we worked that out already.')
+      this.mode = 'play'
+      return
+    }
+    this.flags.add(d.id)
+    this.notebook.push({ id: d.id, kind: 'Insight', title: d.title, text: d.text })
+    this.nbSel = this.notebook.length - 1
+    this.mode = 'play'
+    this.say('Elias', d.say || `Of course! ${d.title}.`)
+    if (d.reveals) {
+      for (const room of this.rooms.values()) this.reveal(room, d.reveals)
+    }
+    saveGame(this)
+  }
+
+  // ---------------------------------------------------------------- sealed doors, events, ending
+
+  // Doors that ask for a number of fragments open once you have them.
+  checkSeals(announce = false) {
+    for (const room of this.rooms.values()) {
+      let changed = false
+      for (const e of room.exits) {
+        if (e.needs && e.locked && this.fragments >= e.needs) {
+          e.locked = false
+          changed = true
+          if (announce) {
+            this.shake = 0.6
+            this.say(
+              'Elias',
+              `Listen! Stone moving, somewhere on the mountain. ${e.needs} fragments... the sealed door must have opened.`,
+            )
+          }
+        }
+      }
+      if (changed) room.rebuild()
+    }
+  }
+
+  runEnterEvents(room) {
+    const ev = room.onEnter
+    if (!ev || (room.fired && ev.once !== false)) return
+    room.fired = true
+    for (const [who, text] of ev.say || []) this.say(who, text)
+    for (const o of room.objects) {
+      if (ev.show && ev.show.includes(o.group)) o.absent = false
+      if (ev.hide && ev.hide.includes(o.group)) o.absent = true
+    }
+    if (ev.shake) this.shake = ev.shake
+    if (ev.sets) this.flags.add(ev.sets)
+  }
+
+  startEnding() {
+    this.ended = true
+    this.ending = { t: 0, extended: this.fragments >= this.totalFragments }
+    this.mode = 'ending'
+    this.messages = []
+    this.msg = null
+    saveGame(this)
+  }
+
+  // ---------------------------------------------------------------- ropes, plates, gates, levers
 
   tieRope(c, room, rope) {
     if (c.kind !== 'samir' || this.combined) {
@@ -924,7 +1048,7 @@ export class Game {
   collect(room, o) {
     o.collected = true
     this.fragments++
-    this.notebook.push({ kind: o.kind, title: o.title, text: o.text })
+    this.notebook.push({ id: o.id, kind: o.kind, title: o.title, text: o.text })
     for (let i = 0; i < 18; i++) {
       this.particles.push({
         room: room.id,
@@ -947,8 +1071,8 @@ export class Game {
         'Elias',
         `All ${this.totalFragments} fragments. Ashdown was right to come here, Samir. Whatever the Journey describes, it starts on this mountain.`,
       )
-      this.say('Tip', 'That completes the vertical slice. Thank you for playing.')
     }
+    this.checkSeals(true)
     saveGame(this)
   }
 
@@ -971,7 +1095,7 @@ export class Game {
     }
   }
 
-  // death and reset
+  // ---------------------------------------------------------------- death and reset
 
   kill(c, quiet = false) {
     if (c.dead) return
@@ -1001,7 +1125,7 @@ export class Game {
     this.startFlood(room)
   }
 
-  // particles
+  // ---------------------------------------------------------------- particles
 
   puff(c, n, color) {
     for (let i = 0; i < n; i++) {

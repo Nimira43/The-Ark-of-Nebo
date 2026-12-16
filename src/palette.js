@@ -61,6 +61,7 @@ export const MATERIALS = {
   dynamite: { top: '#9a3a26', left: '#7a2a1a', right: '#621f12', edge: '#2e0e08', planks: true },
   iron: { top: '#66625c', left: '#4a4743', right: '#3b3835', edge: '#1e1c1a' },
   plate: { top: '#d2b98e', left: '#a68c64', right: '#8a7350', edge: '#5e4a30' },
+  rubble: { top: '#c4a27a', left: '#9c7c58', right: '#82664a', edge: '#5a4430', lines: false },
   canvas: { top: '#ece2ca', left: '#d0c3a5', right: '#b6a989', edge: '#7a6c52' },
   stele: { top: '#dbc59e', left: '#bda47c', right: '#9f8761', edge: '#5e4a30' },
   ghost: { top: '#ebd396', left: '#c8a768', right: '#a88951', edge: '#fff1bf' },

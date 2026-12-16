@@ -1,4 +1,4 @@
-# The Ark of Nebo: vertical slice
+# The Ark of Nebo
 
 ## by Nick Rabone
 
@@ -103,6 +103,32 @@ Run `npm run dev` and open `/editor.html` (usually http://localhost:5173/editor.
 - **Playtest this room** opens the game in a new tab, starting in that room, with saving switched off.
 - Edits are kept in the browser. To make a room part of the game, copy its **Room JSON** into the `ROOMS` list in `src/rooms.js` (replacing the old version if it's an existing room).
 
+## Mount Nebo and the Hidden Sanctuary (Chapters 4 and 5)
+
+The whole mountain is now built: **110 rooms and 37 fragments**, in six areas.
+
+| Wing | Rooms | Fragments | Character |
+|---|---|---|---|
+| The Pilgrims' Road (hub) | 10 | 5 | Crossroads to every wing, and the Court of the Seal |
+| 'Uyun Musa, the Springs of Moses | 22 | 10 | Water, sluices, rafts, two floods, Rook's pump |
+| Siyagha, the buried basilica | 22 | 6 | Inscriptions, leg-ups, dark chapels, the hidden memorial |
+| Mukhayyat, the ruined town | 18 | 5 | Crane's camp and patrols, dynamite, the empty tomb |
+| Pisgah, the cliffs and caves | 18 | 7 | Gaps only Samir can jump, ropes, caves, the viewpoint |
+| The Hidden Sanctuary | 20 | 4 | Silent halls, passages that can't be mapped, Ashdown's note, the vault |
+
+New systems:
+
+- **Notebook deductions.** In the notebook (N), choose an entry with Up/Down and press Enter, then choose a second one and press Enter again. If they belong together, Elias works something out: an **Insight**. Four insights open the way at key points (the apse, the summit, the empty tomb and the Sanctuary's chasm). Inscriptions that need one say so when Elias reads them.
+- **Sealed doors** show how many fragments they ask for. The Court of the Seal opens at **20**, the vault at **26** (of 37).
+- **Room events:** Crane's dynamite reshapes the Blast Site, Crane himself turns up at the empty tomb and again in the Sanctuary.
+- **Unmappable rooms:** in the Sanctuary's turning passages the Survey Kit won't work.
+- **The ending,** with the extended version for players who find every fragment.
+- **The map** now shows one wing at a time: whichever you're standing in.
+
+Run `npm run verify` after editing rooms: it checks every door matches up, and that every room and fragment can be reached by Samir or Elias when played forwards (add `-- -v` for a room-by-room report).
+
+Room data lives in `src/rooms.js` (the first 13 rooms) and `src/rooms/*.js` (one file per wing). Newer rooms are written as character grids (see `src/layout.js` for the key) and placed on the wing's map; doors between neighbouring rooms are added automatically (`src/rooms/kit.js`). Deductions are in `src/rooms/deductions.js`.
+
 ## Project layout
 
 ```
@@ -140,4 +166,4 @@ Room options: `water` (starting level), `flood` (`delay`, `to`, `rate`), `dark`,
 ## Next
 
 - Sound and music
-- The other three wings of Mount Nebo: Siyagha, Mukhayyat and Pisgah
+- Chapters 1 to 3: Jerusalem, the Dead Sea and Madaba, with Elias and Samir apart (the fragment counts on the sealed doors will rise to the Story Bible's 24 and 30 once those chapters add their fragments)

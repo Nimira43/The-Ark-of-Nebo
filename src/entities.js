@@ -81,6 +81,7 @@ export function makeObject(def) {
 }
 
 export function isSolid(o) {
+  if (o.absent) return false
   switch (o.type) {
     case 'block':
     case 'pushable':

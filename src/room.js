@@ -15,7 +15,12 @@ export class Room {
     this.visited = false
     this.map = def.map || [0, 0]
     this.surveyed = false
-    this.exits = (def.exits || []).map((e) => ({ ...e }))
+    this.exits = (def.exits || []).map((e) => ({ ...e, locked: e.locked || !!e.needs }))
+    this.wing = def.wing || 'hub'
+    this.unmappable = !!def.unmappable
+    this.ending = !!def.ending
+    this.onEnter = def.onEnter || null
+    this.fired = false
     this.water = def.water || 0
     this.waterTarget = this.water
     this.waterRate = 0.3

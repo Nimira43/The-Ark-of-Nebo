@@ -2,6 +2,15 @@ import { VIEW_W, VIEW_H, HUD_H } from './config.js'
 import { drawCharacter } from './sprites.js'
 
 const GOLD = '#e8c15a'
+
+export const WINGS = {
+  hub: "The Pilgrims' Road",
+  musa: "'Uyun Musa, the Springs of Moses",
+  siyagha: 'Siyagha, the buried basilica',
+  mukhayyat: 'Mukhayyat, the ruined town',
+  pisgah: 'Pisgah, the cliffs and caves',
+  sanctuary: 'The Hidden Sanctuary',
+}
 const SERIF = 'Georgia, "Times New Roman", serif'
 
 export function wrapText(ctx, text, maxW) {
@@ -123,7 +132,7 @@ export function drawTitle(ctx, g) {
   ctx.fillText('A mystery hidden for 2,500 years', VIEW_W / 2, 190)
   ctx.font = `12px ${SERIF}`
   ctx.fillStyle = '#c9b48f'
-  ctx.fillText("Mount Nebo · 1888 · Vertical slice: the Pilgrims' Road and the Springs of Moses", VIEW_W / 2, 225)
+  ctx.fillText('Mount Nebo · 1888', VIEW_W / 2, 225)
   if (Math.floor(g.time * 2) % 2 === 0) {
     ctx.fillStyle = GOLD
     ctx.font = `bold 14px ${SERIF}`
@@ -144,7 +153,7 @@ const HELP = [
   ['E', 'Use: read, turn wheels, tie ropes, pull levers, survey'],
   ['Up at a rope', 'Climb it (Down to descend, Space lets go)'],
   ['C', 'Leg-up: Elias climbs onto Samir, or climbs down'],
-  ['N / M', 'Notebook / mosaic map'],
+  ['N / M', 'Notebook (Enter on two entries to connect them) / map'],
   ['R', 'Restart the room'],
   ['K', 'Spectrum colour mode on / off'],
   ['Enter or X', 'Skip a message'],
@@ -171,41 +180,58 @@ export function drawHelp(ctx) {
 }
 
 export function drawNotebook(ctx, g) {
-  const x = 70
-  const y = 24
-  const w = VIEW_W - 140
-  const h = VIEW_H - HUD_H - 40
+  const x = 60
+  const y = 18
+  const w = VIEW_W - 120
+  const h = VIEW_H - HUD_H - 30
   panel(ctx, x, y, w, h, '#e9dcbc', '#7a5c34')
   ctx.fillStyle = '#4a3218'
   ctx.font = `bold 17px ${SERIF}`
   ctx.fillText('Notebook · E. Ward', x + 18, y + 26)
   ctx.font = `italic 10px ${SERIF}`
-  ctx.fillText('Up / Down to scroll · N or Esc to close', x + w - 190, y + 26)
+  ctx.fillStyle = '#6a5030'
+  const hint =
+    g.nbMark >= 0
+      ? 'Now choose a second entry to connect it with (Enter) · Esc to cancel'
+      : 'Up / Down to choose · Enter to pick two entries and connect them · N or Esc to close'
+  ctx.fillText(hint, x + 18, y + 42)
 
   ctx.save()
   ctx.beginPath()
-  ctx.rect(x + 8, y + 36, w - 16, h - 44)
+  ctx.rect(x + 8, y + 50, w - 16, h - 58)
   ctx.clip()
-  let cy = y + 52 - g.notebookScroll
   if (!g.notebook.length) {
     ctx.font = `italic 12px ${SERIF}`
     ctx.fillStyle = '#6a5030'
-    ctx.fillText('Nothing yet. Read inscriptions and find evidence.', x + 18, cy)
+    ctx.fillText('Nothing yet. Read inscriptions and find evidence.', x + 18, y + 68)
+    ctx.restore()
+    return
   }
-  for (const e of g.notebook) {
+
+  // Lay out every entry, then scroll so the chosen one is on screen.
+  ctx.font = `12px ${SERIF}`
+  const blocks = g.notebook.map((e) => ({ e, lines: wrapText(ctx, e.text, w - 48) }))
+  const heights = blocks.map((b) => 18 + b.lines.length * 14 + 8)
+  let top = 0
+  for (let i = 0; i < g.nbSel; i++) top += heights[i]
+  const view = h - 66
+  const scroll = Math.max(0, top + heights[g.nbSel] - view)
+  let cy = y + 66 - scroll
+  blocks.forEach(({ e, lines }, i) => {
+    const bh = heights[i]
+    if (i === g.nbSel || i === g.nbMark) {
+      ctx.fillStyle = i === g.nbMark ? 'rgba(200,150,60,0.35)' : 'rgba(120,90,40,0.15)'
+      ctx.fillRect(x + 12, cy - 13, w - 24, bh - 4)
+    }
     ctx.font = `bold 12px ${SERIF}`
-    ctx.fillStyle = e.kind === 'Clue' ? '#2f5560' : '#6b3e16'
-    ctx.fillText(`${e.kind === 'Clue' ? 'Clue' : `Evidence (${e.kind})`}: ${e.title}`, x + 18, cy)
-    cy += 15
+    ctx.fillStyle = e.kind === 'Clue' ? '#2f5560' : e.kind === 'Insight' ? '#7a2e5a' : '#6b3e16'
+    const label = e.kind === 'Clue' ? 'Clue' : e.kind === 'Insight' ? 'Insight' : `Evidence (${e.kind})`
+    ctx.fillText(`${label}: ${e.title}`, x + 18, cy)
     ctx.font = `12px ${SERIF}`
     ctx.fillStyle = '#3b2a18'
-    for (const l of wrapText(ctx, e.text, w - 40)) {
-      ctx.fillText(l, x + 24, cy)
-      cy += 14
-    }
-    cy += 10
-  }
-  g.notebookHeight = cy + g.notebookScroll - (y + 52)
+    lines.forEach((l, k) => ctx.fillText(l, x + 24, cy + 15 + k * 14))
+    cy += bh
+  })
   ctx.restore()
 }
 
@@ -215,6 +241,10 @@ const MAP_TONES = {
   nebo: ['#c99a63', '#b8884f', '#d6ab74', '#a97b48'],
   moon: ['#5d6f94', '#4f6085', '#6a7da3', '#45557a'],
   basin: ['#3f8f9e', '#4b9faa', '#357f8c', '#5aa9b0'],
+}
+
+function rows_(rooms) {
+  return rooms.map((r) => r.map[1])
 }
 
 function hash(a, b) {
@@ -236,18 +266,25 @@ export function drawMap(ctx, g) {
   }
   ctx.fillStyle = GOLD
   ctx.font = `bold 15px ${SERIF}`
-  ctx.fillText("Mount Nebo · the Pilgrims' Road and 'Uyun Musa", x0 + 16, y0 + 24)
+  ctx.fillText(`Mount Nebo · ${WINGS[g.room(g.viewChar.room).wing] || ''}`, x0 + 16, y0 + 24)
   ctx.font = `italic 10px ${SERIF}`
   ctx.fillStyle = '#c9b48f'
   ctx.fillText('Surveyed rooms are laid in mosaic. Samir surveys with E. M or Esc to close.', x0 + 16, y0 + 40)
 
-  const rooms = [...g.rooms.values()]
+  const wing = g.room(g.viewChar.room).wing
+  const rooms = [...g.rooms.values()].filter((r) => r.wing === wing)
   const minX = Math.min(...rooms.map((r) => r.map[0]))
   const minY = Math.min(...rooms.map((r) => r.map[1]))
+  const cols = Math.max(...rooms.map((r) => r.map[0])) - minX + 1
+  const rows = Math.max(...rows_(rooms)) - minY + 1
+  // Big wings are drawn smaller so the whole wing fits on the page.
+  const fit = Math.min(1, (w - 40) / (cols * 118), (h - 66) / (rows * 58))
   const cw = 118
   const ch = 58
-  const ox = x0 + 40
-  const oy = y0 + 54
+  const ox = (x0 + 20) / fit + ((w - 40) / fit - cols * cw) / 2 + 10
+  const oy = (y0 + 52) / fit
+  ctx.save()
+  ctx.scale(fit, fit)
   const centre = (r) => [ox + (r.map[0] - minX) * cw + 48, oy + (r.map[1] - minY) * ch + 21]
 
   // Passages between rooms you have seen
@@ -255,7 +292,7 @@ export function drawMap(ctx, g) {
     if (!r.visited) continue
     for (const e of r.exits) {
       const t = g.room(e.to)
-      if (!t || !t.visited || e.locked) continue
+      if (!t || !t.visited || e.locked || t.wing !== r.wing) continue
       const [ax, ay] = centre(r)
       const [bx, by] = centre(t)
       const steps = Math.max(1, Math.floor(Math.hypot(bx - ax, by - ay) / 7))
@@ -314,4 +351,57 @@ export function drawMap(ctx, g) {
       ctx.textAlign = 'left'
     })
   }
+  ctx.restore()
+}
+
+// The ending: lines appear one at a time over a dark mosaic.
+export function drawEnding(ctx, g) {
+  const e = g.ending
+  ctx.fillStyle = '#07050a'
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H)
+  for (let y = 0; y < VIEW_H; y += 10) {
+    for (let x = 0; x < VIEW_W; x += 10) {
+      const v = hash(x, y)
+      ctx.fillStyle = v > 0.92 ? 'rgba(232,193,90,0.25)' : v > 0.5 ? '#100b0e' : '#0c0810'
+      ctx.fillRect(x + 1, y + 1, 8, 8)
+    }
+  }
+  const lines = [
+    ['Elias read the seal. Samir broke it. Together they stepped inside.', 0],
+    ['The chamber was empty.', 3],
+    ['Or perhaps something had once been there. They could not be sure.', 5.5],
+    ['On the far wall, one last inscription:', 8.5],
+    ['"Some treasures are preserved not by stone, but by mystery."', 11, true],
+  ]
+  if (e.extended) {
+    lines.push(['As the lantern settled, Elias saw a faint rectangle in the dust on a low plinth,', 15])
+    lines.push(['and beside it two long grooves, the kind carrying poles might leave.', 17])
+    lines.push(['He measured it. Two and a half cubits by one and a half.', 19.5])
+    lines.push(['He closed his notebook without writing it down.', 22.5])
+  }
+  const end = e.extended ? 26 : 15
+  lines.push([
+    'Outside, Crane found two tired men sitting in the dust of an empty room. There was nothing to take.',
+    end,
+  ])
+
+  ctx.textAlign = 'center'
+  lines.forEach(([text, at, quote], i) => {
+    const a = Math.max(0, Math.min(1, (e.t - at) / 1.5))
+    if (a <= 0) return
+    ctx.globalAlpha = a
+    ctx.fillStyle = quote ? GOLD : '#efe4cc'
+    ctx.font = quote ? `italic bold 15px ${SERIF}` : `13px ${SERIF}`
+    ctx.fillText(text, VIEW_W / 2, 60 + i * 26)
+  })
+  ctx.globalAlpha = 1
+  if (e.t > end + 3) {
+    ctx.fillStyle = GOLD
+    ctx.font = `bold 26px ${SERIF}`
+    ctx.fillText('THE END', VIEW_W / 2, VIEW_H - 70)
+    ctx.font = `12px ${SERIF}`
+    ctx.fillStyle = '#c9b48f'
+    ctx.fillText(`Evidence found: ${g.fragments} of ${g.totalFragments} · Press Enter`, VIEW_W / 2, VIEW_H - 44)
+  }
+  ctx.textAlign = 'left'
 }

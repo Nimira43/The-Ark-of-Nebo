@@ -4,6 +4,15 @@
 // A door's `at` is the tile index along its wall; `z` is the height of its threshold.
 // `map` is the room's position on the mosaic map. `locked` doors open from the far side only.
 
+import { expand } from './layout.js'
+import { HUB } from './rooms/hub.js'
+import { SIYAGHA } from './rooms/siyagha.js'
+import { MUKHAYYAT } from './rooms/mukhayyat.js'
+import { PISGAH } from './rooms/pisgah.js'
+import { MUSA } from './rooms/musa.js'
+import { SANCTUARY } from './rooms/sanctuary.js'
+export { DEDUCTIONS } from './rooms/deductions.js'
+
 const blk = (x, y, z, w, d, h, extra = {}) => ({ type: 'block', x, y, z, w, d, h, ...extra })
 const ghost = (group, x, y, z, w, d, h) => ({ type: 'ghost', group, x, y, z, w, d, h })
 const floorTiles = (type, list) => list.map(([x, y]) => ({ type, x, y, z: -1, w: 1, d: 1, h: 1 }))
@@ -38,7 +47,7 @@ export const INTRO = [
   ['Tip', 'Arrows or WASD to move, Space to jump, Tab to switch between Samir and Elias. H for help.'],
 ]
 
-export const ROOMS = [
+const BASE = [
   {
     id: 'road',
     map: [2, 4],
@@ -139,7 +148,10 @@ export const ROOMS = [
     d: 6,
     palette: 'nebo',
     firstVisit: ['Elias', "A fallen lintel... and there's carving up on that wall. Rather high up, I'm afraid."],
-    exits: [{ side: 'w', at: 3, z: 0, to: 'camp' }],
+    exits: [
+      { side: 'w', at: 3, z: 0, to: 'camp' },
+      { side: 'n', at: 1, z: 0, to: 'terrace' },
+    ],
     objects: [
       blk(0, 0, 0, 0.8, 0.8, 2.8, { material: 'column' }),
       blk(1.5, 4.4, 0, 3, 0.9, 0.7, { material: 'column' }),
@@ -525,7 +537,10 @@ export const ROOMS = [
     d: 6,
     palette: 'nebo',
     firstVisit: ['Samir', 'A portcullis, and a stone plate in the floor. I think the one works the other.'],
-    exits: [{ side: 's', at: 5, z: 0, to: 'well' }],
+    exits: [
+      { side: 's', at: 5, z: 0, to: 'well' },
+      { side: 'n', at: 5, z: 0, to: 'musa-1' },
+    ],
     objects: [
       blk(0, 2, 0, 3, 1, 1.6),
       blk(4, 2, 0, 4, 1, 1.6),
@@ -560,3 +575,9 @@ export const ROOMS = [
     ],
   },
 ]
+
+// The slice's first rooms belong to the hub and the Springs wing.
+const BASE_WING = { road: 'hub', camp: 'hub', lintel: 'hub' }
+for (const r of BASE) r.wing = BASE_WING[r.id] || 'musa'
+
+export const ROOMS = [...BASE, ...HUB, ...SIYAGHA, ...MUKHAYYAT, ...PISGAH, ...MUSA, ...SANCTUARY].map(expand)

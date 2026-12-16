@@ -5,7 +5,7 @@ import { isFloorLevel } from './entities.js'
 import { PALETTES, MATERIALS } from './palette.js'
 import { drawCharacter, drawPatrol } from './sprites.js'
 import { groundBelow } from './physics.js'
-import { drawHud, drawMessage, drawTitle, drawHelp, drawNotebook, drawMap } from './hud.js'
+import { drawHud, drawMessage, drawTitle, drawHelp, drawNotebook, drawMap, drawEnding } from './hud.js'
 
 function poly(ctx, pts, fill, stroke) {
   ctx.beginPath()
@@ -50,6 +50,10 @@ export class Renderer {
       drawTitle(ctx, g)
       return
     }
+    if (g.mode === 'ending') {
+      drawEnding(ctx, g)
+      return
+    }
 
     const room = g.room(g.viewChar.room)
     this.drawWorld(room)
@@ -83,7 +87,7 @@ export class Renderer {
 
     const items = []
     for (const o of room.objects) {
-      if (o.collected || o.broken) continue
+      if (o.collected || o.broken || o.absent) continue
       if (o.type === 'plaque' || o.type === 'fragile' || o.type === 'trap') continue
       if (o.type === 'ghost' && !o.revealed) continue
       if (isFloorLevel(o)) continue
@@ -167,11 +171,22 @@ export class Renderer {
       }
       arch.push(pt(0.08, z + 1.6))
       poly(ctx, arch, e.locked ? pal.wallLine : '#0b0705', pal.wallTop)
+      if (e.locked && e.needs) {
+        // A sealed door shows how many fragments of evidence it asks for, as carved swords and a number.
+        const c = pt(0.5, z + 1.1)
+        ctx.fillStyle = '#e8c15a'
+        ctx.font = 'bold 11px Georgia, serif'
+        ctx.textAlign = 'center'
+        ctx.fillText(String(e.needs), c.x, c.y)
+        ctx.textAlign = 'left'
+        line(ctx, pt(0.5, z + 1.35), pt(0.5, z + 1.85), '#e8c15a', 1.5)
+        line(ctx, pt(0.38, z + 1.7), pt(0.62, z + 1.7), '#e8c15a', 1.5)
+      }
     }
 
     // Plaques carved into the walls
     for (const o of room.objects) {
-      if (o.type !== 'plaque') continue
+      if (o.type !== 'plaque' || o.absent) continue
       const pt = (u, zz) => (o.wall === 'w' ? p(0.01, o.y + u, zz) : p(o.x + u, 0.01, zz))
       const span = o.wall === 'w' ? o.d : o.w
       poly(ctx, [pt(0, o.z), pt(span, o.z), pt(span, o.z + o.h), pt(0, o.z + o.h)], '#d6bd92', '#5e4a30')
@@ -188,7 +203,7 @@ export class Renderer {
 
   drawFloor(room) {
     const { ctx, p, pal } = this
-    const flat = room.objects.filter((o) => isFloorLevel(o) && !o.collected)
+    const flat = room.objects.filter((o) => isFloorLevel(o) && !o.collected && !o.absent)
 
     for (let s = 0; s <= room.w + room.d - 2; s++) {
       for (let x = 0; x < room.w; x++) {
