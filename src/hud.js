@@ -155,7 +155,7 @@ const HELP = [
   ['C', 'Leg-up: Elias climbs onto Samir, or climbs down'],
   ['N / M', 'Notebook (Enter on two entries to connect them) / map'],
   ['R', 'Restart the room'],
-  ['K', 'Spectrum colour mode on / off'],
+  ['K / V / B', 'Spectrum mode / music / sound effects on or off'],
   ['Enter or X', 'Skip a message'],
 ]
 

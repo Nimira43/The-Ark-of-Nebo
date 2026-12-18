@@ -6,6 +6,7 @@ import { ROOMS, START, INTRO, DEDUCTIONS } from './rooms.js'
 import { moveAxis, applyGravity, hitsAt, overlaps, overlapsXY, liftObject } from './physics.js'
 import { saveGame, loadGame, hasSave, clearSave } from './save.js'
 import { Renderer } from './render.js'
+import { Audio } from './audio.js'
 
 const UP = ['ArrowUp', 'KeyW']
 const DOWN = ['ArrowDown', 'KeyS']
@@ -52,6 +53,7 @@ export class Game {
     this.shake = 0
     this.hasSave = hasSave()
     this.renderer = new Renderer(this)
+    this.audio = new Audio()
 
     for (const c of this.chars) this.room(c.room).takeSnapshot()
     this.room(start.samir.room).visited = true
@@ -135,6 +137,12 @@ export class Game {
   update(dt) {
     this.time += dt
     const inp = this.input
+    // Sound can only start after a key press.
+    if (inp.pressed.size) {
+      const fresh = !this.audio.ready
+      this.audio.start()
+      if (fresh) this.audio.setWing(this.mode === 'title' ? 'title' : this.room(this.viewChar.room).wing, false)
+    }
 
     if (this.mode === 'title') {
       if (inp.wasPressed('KeyN') && this.hasSave) {
@@ -148,6 +156,7 @@ export class Game {
           this.checkSeals()
           this.startFlood(this.room(this.viewChar.room))
         } else for (const [s, t] of INTRO) this.say(s, t)
+        this.musicForRoom()
       }
       return
     }
@@ -181,6 +190,7 @@ export class Game {
       if (this.ending.t > 6 && inp.wasPressed('Enter', 'Space', 'NumpadEnter', 'Escape')) {
         this.mode = 'play'
         this.ending = null
+        this.musicForRoom()
       }
       return
     }
@@ -188,10 +198,17 @@ export class Game {
     if (inp.wasPressed('KeyH')) this.mode = 'help'
     if (inp.wasPressed('KeyN')) {
       this.mode = 'notebook'
+      this.audio.page()
       this.nbSel = Math.max(0, Math.min(this.nbSel, this.notebook.length - 1))
       this.nbMark = -1
     }
-    if (inp.wasPressed('KeyM')) this.mode = 'map'
+    if (inp.wasPressed('KeyM')) {
+      this.mode = 'map'
+      this.audio.page()
+    }
+    if (inp.wasPressed('KeyV')) this.say('Tip', this.audio.toggleMusic() ? 'Music on (V).' : 'Music off (V).')
+    if (inp.wasPressed('KeyB'))
+      this.say('Tip', this.audio.toggleSfx() ? 'Sound effects on (B).' : 'Sound effects off (B).')
     if (inp.wasPressed('KeyK')) this.spectrum = !this.spectrum
     if (inp.wasPressed('Enter', 'KeyX', 'NumpadEnter') && this.msg) this.nextMessage()
     if (this.msg) {
@@ -213,6 +230,7 @@ export class Game {
         ctrl.vz = ctrl.jumpV
         ctrl.onGround = false
         if (ctrl.kind === 'elias') ctrl.hatPop = 5
+        this.audio.jump(ctrl.kind)
       }
     }
 
@@ -235,6 +253,7 @@ export class Game {
         continue
       }
       const impact = applyGravity(this, c, dt)
+      if (impact > 4 && c.room === this.viewChar.room) this.audio.land(impact, c.kind)
       if (impact > 6 && c.kind === 'elias') this.puff(c, 6, '#d9c3a0')
       if (c.z < DEATH_Z) this.kill(c)
       this.updateBreath(c, room, dt)
@@ -276,7 +295,9 @@ export class Game {
           room.waterTarget = f.to
           room.waterRate = f.rate
         }
-      } else if (f.state === 'rising' && room.water >= f.to - 1e-3) {
+      }
+      if (room.id === this.viewChar.room) this.audio.loop('flood', f.state === 'rising', { f: 500, gain: 0.22 })
+      if (f.state === 'rising' && room.water >= f.to - 1e-3) {
         f.state = 'full'
       }
     }
@@ -286,6 +307,7 @@ export class Game {
     const f = room.flood
     if (!f || f.state !== 'ready') return
     f.state = 'rumble'
+    this.audio.rumble(f.delay)
     f.t = f.delay
     this.say(this.viewChar.short, "Hear that rumble? Water's coming! Get up high, now!")
   }
@@ -310,6 +332,7 @@ export class Game {
       if (c.breath <= 0) {
         c.breath = max
         this.say(c.short, c.kind === 'elias' ? 'Glub...' : 'Too... deep...')
+        this.audio.death('drown')
         this.kill(c)
       }
     } else {
@@ -363,6 +386,7 @@ export class Game {
     const before = { x: c.x, y: c.y, z: c.z }
     moveAxis(this, c, 'x', dx * speed * dt)
     moveAxis(this, c, 'y', dy * speed * dt)
+    if (c.onGround) this.audio.step(c.kind, wading)
     this.doorAssist(c, dx, dy, speed * dt)
 
     // With Elias on his shoulders, Samir can't walk anywhere Elias wouldn't fit.
@@ -436,6 +460,8 @@ export class Game {
     this.runEnterEvents(to)
     to.takeSnapshot()
     this.resetFloodIfEmpty(from)
+    if (!this.audio.loops.flood || !to.flood) this.audio.loop('flood', false)
+    if (c === this.viewChar) this.musicForRoom()
     this.startFlood(to)
     if (to.ending && !this.ended) this.startEnding()
     this.particles = this.particles.filter((q) => q.room !== from.id || this.chars.some((o) => o.room === from.id))
@@ -468,6 +494,9 @@ export class Game {
       return
     }
     this.active = 1 - this.active
+    this.audio.switchTo(this.activeChar.kind)
+    this.audio.setVoice(this.activeChar.kind)
+    this.musicForRoom()
     const c = this.activeChar
     this.sparkle(c, 8)
     this.tip(
@@ -600,6 +629,7 @@ export class Game {
     }
 
     this.say('Inscription', best.text)
+    this.audio.read()
     if (best.requires && !this.flags.has(best.requires)) {
       // An Understood gate: the words make sense only once you've worked something out.
       this.say('Elias', best.notYet || "I can read the words, but I don't yet see what they're telling me.")
@@ -631,6 +661,8 @@ export class Game {
     const a = w.action
     const target = this.room(a.room)
     w.spin = 1.2
+    this.audio.wheel()
+    this.audio.water(!a.drain)
     target.waterTarget = a.level
     target.waterRate = a.rate
     if (a.drain) {
@@ -670,12 +702,18 @@ export class Game {
     c.surveyT -= dt
     if (c.surveyT <= 0) {
       room.surveyed = true
+      this.audio.survey()
       this.say('Samir', `${room.name}: surveyed. It's on the map now. (M)`)
       saveGame(this)
     }
   }
 
   reveal(room, group) {
+    if (
+      room.objects.some((o) => o.type === 'ghost' && o.group === group && !o.revealed) &&
+      room.id === this.viewChar.room
+    )
+      this.audio.reveal()
     for (const o of room.objects) {
       if (o.type !== 'ghost' || o.group !== group || o.revealed) continue
       o.revealed = true
@@ -742,7 +780,11 @@ export class Game {
       }
 
       if (o.type === 'patrol') this.updatePatrol(room, o, dt)
-      if (o.type === 'plate') o.pressed = this.plateWeighed(room, o)
+      if (o.type === 'plate') {
+        const down = this.plateWeighed(room, o)
+        if (down !== o.pressed) this.audio.plate(down)
+        o.pressed = down
+      }
       if (o.type === 'gate') this.updateGate(room, o, dt)
 
       if ((o.type === 'fragile' || o.type === 'trap') && !o.broken && o.timer >= 0) {
@@ -774,6 +816,12 @@ export class Game {
     }
   }
 
+  musicForRoom() {
+    const room = this.room(this.viewChar.room)
+    this.audio.setVoice(this.combined ? 'elias' : this.activeChar.kind)
+    this.audio.setWing(room.wing, room.dark)
+  }
+
   // ---------------------------------------------------------------- notebook deductions
 
   markClue() {
@@ -796,6 +844,7 @@ export class Game {
     const d = DEDUCTIONS.find((x) => (x.a === a.id && x.b === b.id) || (x.a === b.id && x.b === a.id))
     if (!d) {
       this.say('Elias', "No... I can't see a connection between those two.")
+      this.audio.nope()
       this.mode = 'play'
       return
     }
@@ -809,6 +858,7 @@ export class Game {
     this.nbSel = this.notebook.length - 1
     this.mode = 'play'
     this.say('Elias', d.say || `Of course! ${d.title}.`)
+    this.audio.insight()
     if (d.reveals) {
       for (const room of this.rooms.values()) this.reveal(room, d.reveals)
     }
@@ -827,6 +877,7 @@ export class Game {
           changed = true
           if (announce) {
             this.shake = 0.6
+            this.audio.sealOpen()
             this.say(
               'Elias',
               `Listen! Stone moving, somewhere on the mountain. ${e.needs} fragments... the sealed door must have opened.`,
@@ -848,6 +899,7 @@ export class Game {
       if (ev.hide && ev.hide.includes(o.group)) o.absent = true
     }
     if (ev.shake) this.shake = ev.shake
+    if (ev.shake >= 1) this.audio.boom()
     if (ev.sets) this.flags.add(ev.sets)
   }
 
@@ -855,6 +907,8 @@ export class Game {
     this.ended = true
     this.ending = { t: 0, extended: this.fragments >= this.totalFragments }
     this.mode = 'ending'
+    this.audio.loop('flood', false)
+    this.audio.ending()
     this.messages = []
     this.msg = null
     saveGame(this)
@@ -868,6 +922,7 @@ export class Game {
       return
     }
     rope.tied = true
+    this.audio.rope()
     this.say('Samir', 'Tied fast. That will hold the Doctor, and then some. Walk into it and press Up to climb.')
     saveGame(this)
   }
@@ -966,7 +1021,10 @@ export class Game {
     }
     const was = g.lift
     g.lift = Math.max(0, Math.min(2, g.lift + Math.sign(target - g.lift) * 3 * dt))
-    if (was === 0 && g.lift > 0) this.shake = 0.12
+    if (was === 0 && g.lift > 0) {
+      this.shake = 0.12
+      this.audio.gate()
+    }
   }
 
   pullLever(c, room, lever) {
@@ -975,6 +1033,7 @@ export class Game {
       return
     }
     lever.pulled = true
+    this.audio.lever()
     const gate = room.objects.find((o) => o.id === lever.gate)
     if (gate) gate.locked = true
     this.shake = 0.3
@@ -1002,6 +1061,7 @@ export class Game {
         o.y = ty
         o.leg = (o.leg + 1) % o.path.length
         o.wait = 0.8
+        if (room.id === this.viewChar.room && Math.random() < 0.35) this.audio.whistle()
       } else {
         o.x += (dx / dist) * step
         o.y += (dy / dist) * step
@@ -1020,6 +1080,7 @@ export class Game {
   }
 
   caught(c) {
+    this.audio.caught()
     const lines = [
       "Oi! This is Mr Crane's dig. Out you go.",
       'Back the way you came, and stay there!',
@@ -1048,6 +1109,7 @@ export class Game {
   collect(room, o) {
     o.collected = true
     this.fragments++
+    this.audio.evidence()
     this.notebook.push({ id: o.id, kind: o.kind, title: o.title, text: o.text })
     for (let i = 0; i < 18; i++) {
       this.particles.push({
@@ -1077,6 +1139,7 @@ export class Game {
   }
 
   crumble(room, o) {
+    if (room.id === this.viewChar.room) this.audio.crumble()
     for (let i = 0; i < 16; i++) {
       this.particles.push({
         room: room.id,
@@ -1099,6 +1162,7 @@ export class Game {
 
   kill(c, quiet = false) {
     if (c.dead) return
+    if (!quiet && c.z < 0) this.audio.death('fall')
     c.dead = true
     c.deathT = quiet ? 0.01 : 0.9
     if (this.combined) {

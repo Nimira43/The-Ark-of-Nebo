@@ -28,6 +28,7 @@ Then open the address Vite prints (usually http://localhost:5173).
 | M | Mosaic map |
 | R | Restart the room |
 | K | Spectrum colour mode on / off |
+| V / B | Music on / off · sound effects on / off (remembered) |
 | Enter or X | Skip a message |
 | H | Help |
 
@@ -129,6 +130,13 @@ Run `npm run verify` after editing rooms: it checks every door matches up, and t
 
 Room data lives in `src/rooms.js` (the first 13 rooms) and `src/rooms/*.js` (one file per wing). Newer rooms are written as character grids (see `src/layout.js` for the key) and placed on the wing's map; doors between neighbouring rooms are added automatically (`src/rooms/kit.js`). Deductions are in `src/rooms/deductions.js`.
 
+## Sound and music
+
+Everything is synthesised in the browser with Web Audio (`src/audio.js`); there are no sound files. Sound starts with your first key press, because browsers don't allow it before then.
+
+- **Music** is in a Hijaz-style mode built around a four-note **Ark motif**, which opens every wing's theme and returns every so often. Each wing has its own root, pace and colour: a steady hub, rippling water for the Springs, a slow choir-like pad for Siyagha, a frame drum for Crane's Mukhayyat, wide-open phrases for Pisgah, and near-silence in the Sanctuary. Dark rooms are quieter and lower. The melody changes instrument when you switch character: a plucked **oud** for Elias, a breathy **ney** flute for Samir. The ending plays both together.
+- **Sound effects** for jumps and landings, footsteps (and wading), reading, hidden geometry appearing, evidence (the motif again), insights, wheels and rushing water, the flood's rumble and rising water, dynamite, Rook's men whistling, being caught, gates, levers, plates, ropes, surveying, crumbling floors and sealed doors opening.
+
 ## Project layout
 
 ```
@@ -140,6 +148,7 @@ src/
   room.js        room loading, static collision (floor, walls, doors), snapshots
   rooms.js       the room data for the slice
   save.js        saving and loading (localStorage)
+  audio.js       synthesised sound effects and music
   entities.js    object types and which are solid
   character.js   Samir and Elias: sizes, speeds, jump heights, abilities
   render.js      walls, floor, depth-sorted objects, darkness, Spectrum mode
@@ -165,5 +174,4 @@ Room options: `water` (starting level), `flood` (`delay`, `to`, `rate`), `dark`,
 
 ## Next
 
-- Sound and music
 - Chapters 1 to 3: Jerusalem, the Dead Sea and Madaba, with Elias and Samir apart (the fragment counts on the sealed doors will rise to the Story Bible's 24 and 30 once those chapters add their fragments)
