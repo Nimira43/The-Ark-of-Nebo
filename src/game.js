@@ -2,7 +2,7 @@ import { VIEW_W, VIEW_H, DEATH_Z, EPS } from './config.js'
 import { Input } from './input.js'
 import { Room, OPPOSITE } from './room.js'
 import { Character } from './character.js'
-import { ROOMS, START, INTRO, DEDUCTIONS } from './rooms.js'
+import { ROOMS, START, INTRO, DEDUCTIONS, JER_START, JER_INTRO, CHAPTER_CARDS } from './rooms.js'
 import { moveAxis, applyGravity, hitsAt, overlaps, overlapsXY, liftObject } from './physics.js'
 import { saveGame, loadGame, hasSave, clearSave } from './save.js'
 import { Renderer } from './render.js'
@@ -25,14 +25,17 @@ export class Game {
     this.playtest = !!test
     this.noSave = !!test
     this.rooms = new Map(defs.map((d) => [d.id, new Room(d)]))
-    let start = START
+    // A new game begins in Jerusalem (Chapter 1). Mount Nebo is Chapter 4: Chapters 2 and 3 are still to come.
+    let start = JER_START
+    this.chapter = 1
     if (test) {
       const st = test.start || {}
       const at = (v, fx, fy) => ({ room: test.id, x: v ? v[0] : fx, y: v ? v[1] : fy, z: v ? v[2] || 0 : 0 })
       start = { samir: at(st.samir, 1, 1), elias: at(st.elias, 2.2, 1) }
     }
     this.chars = [new Character('samir', start.samir), new Character('elias', start.elias)]
-    this.active = 0
+    this.active = test ? 0 : 1
+    this.card = null
     this.combined = false
     this.notebook = []
     this.flags = new Set()
@@ -55,8 +58,12 @@ export class Game {
     this.renderer = new Renderer(this)
     this.audio = new Audio()
 
-    for (const c of this.chars) this.room(c.room).takeSnapshot()
-    this.room(start.samir.room).visited = true
+    for (const c of this.chars) {
+      const r = this.room(c.room)
+      r.takeSnapshot()
+      r.visited = true
+      if (r.autoMap) r.surveyed = true
+    }
     this.checkSeals()
     if (test)
       this.say(
@@ -155,8 +162,26 @@ export class Game {
           this.say('Tip', 'Welcome back. Your notebook and map are as you left them.')
           this.checkSeals()
           this.startFlood(this.room(this.viewChar.room))
-        } else for (const [s, t] of INTRO) this.say(s, t)
-        this.musicForRoom()
+          this.musicForRoom()
+          const here = this.room(this.samir.room)
+          if (here.chapterEnd && this.elias.room === here.id) this.endChapter(here.chapterEnd)
+        } else {
+          this.showCard(CHAPTER_CARDS[1], () => {
+            for (const [s, t] of JER_INTRO) this.say(s, t)
+            this.musicForRoom()
+          })
+        }
+      }
+      return
+    }
+
+    if (this.mode === 'card') {
+      this.card.t += dt
+      if (this.card.t > 1.5 && inp.wasPressed('Enter', 'Space', 'NumpadEnter', 'Escape')) {
+        const then = this.card.then
+        this.card = null
+        this.mode = 'play'
+        if (then) then()
       }
       return
     }
@@ -263,6 +288,7 @@ export class Game {
 
     this.updateWater(dt)
     this.updateObjects(room, dt)
+    if (!ctrl.dead) this.tryKeys(ctrl)
     if (!ctrl.dead) this.checkExit(ctrl)
     this.updateParticles(dt)
     this.shake = Math.max(0, this.shake - dt)
@@ -466,6 +492,9 @@ export class Game {
     if (to.ending && !this.ended) this.startEnding()
     this.particles = this.particles.filter((q) => q.room !== from.id || this.chars.some((o) => o.room === from.id))
 
+    if (to.autoMap) to.surveyed = true
+    if (to.dark && c.kind === 'samir' && !c.lamp && !this.chars.some((o) => o !== c && o.room === to.id))
+      this.tip('nolamp', "It's pitch dark down here. Samir needs a light of his own, or Elias and his lantern.")
     if (!to.visited) {
       to.visited = true
       if (to.firstVisit) {
@@ -475,6 +504,7 @@ export class Game {
         else this.say(who, text)
       }
     }
+    if (to.chapterEnd && this.chars.every((o) => o.room === to.id)) this.endChapter(to.chapterEnd)
     if (c.kind === 'samir' && !to.surveyed) {
       const visited = [...this.rooms.values()].filter((r) => r.visited).length
       if (visited >= 3)
@@ -586,7 +616,7 @@ export class Game {
     let best = null
     let bestD = 1.7
     for (const o of room.objects) {
-      if (!['stele', 'plaque', 'wheel', 'lever', 'rope'].includes(o.type)) continue
+      if (!['stele', 'plaque', 'wheel', 'lever', 'rope', 'hatch'].includes(o.type)) continue
       if (o.type === 'rope' && (o.tied || Math.abs(reader.z - (o.z + o.h)) > 0.35)) continue
       const d = Math.hypot(o.x + o.w / 2 - reader.cx, o.y + o.d / 2 - reader.cy)
       if (d < bestD) {
@@ -611,12 +641,17 @@ export class Game {
       this.tieRope(reader, room, best)
       return
     }
+    if (best.type === 'hatch') {
+      this.useHatch(reader, room, best)
+      return
+    }
     this.read(reader, room, best)
   }
 
   read(reader, room, best) {
     if (!reader.canRead) {
-      this.say('Samir', 'Squiggles and birds. This one needs Elias.')
+      if (best.rubbing && !best.read) this.takeRubbing(reader, room, best)
+      else this.say('Samir', 'Squiggles and birds. This one needs Elias.')
       return
     }
     if (reader.z + reader.h < best.readZ - 0.05) {
@@ -628,6 +663,11 @@ export class Game {
       return
     }
 
+    this.understand(room, best)
+  }
+
+  // What reading an inscription does, whether Elias reads it on the wall or from Samir's rubbing.
+  understand(room, best, fromRubbing = false) {
     this.say('Inscription', best.text)
     this.audio.read()
     if (best.requires && !this.flags.has(best.requires)) {
@@ -639,13 +679,14 @@ export class Game {
       )
       return
     }
-    this.say('Elias', best.gloss)
+    this.say('Elias', fromRubbing && best.rubbingGloss ? best.rubbingGloss : best.gloss)
     if (!best.read) {
       best.read = true
       this.notebook.push({ id: best.id, kind: 'Clue', title: best.title, text: `${best.text}. ${best.gloss}` })
     }
     if (best.reveals) this.reveal(room, best.reveals)
     if (best.sets) this.flags.add(best.sets)
+    this.checkSeals(true)
     saveGame(this)
   }
 
@@ -795,6 +836,14 @@ export class Game {
         }
       }
 
+      if (o.type === 'item' && !o.collected) {
+        for (const c of this.chars) {
+          if (c.room !== room.id || c.dead || !overlaps(c, o)) continue
+          if (this.pickUp(c, room, o.item)) o.collected = true
+          break
+        }
+      }
+
       if (o.type === 'evidence' && !o.collected) {
         for (const c of this.chars) {
           if (c.room !== room.id || c.dead || !overlaps(c, o)) continue
@@ -862,6 +911,7 @@ export class Game {
     if (d.reveals) {
       for (const room of this.rooms.values()) this.reveal(room, d.reveals)
     }
+    this.checkSeals(true)
     saveGame(this)
   }
 
@@ -872,6 +922,11 @@ export class Game {
     for (const room of this.rooms.values()) {
       let changed = false
       for (const e of room.exits) {
+        if (e.flag && e.locked && this.flags.has(e.flag)) {
+          e.locked = false
+          changed = true
+          if (announce && e.opens) this.say(e.opens[0], e.opens[1])
+        }
         if (e.needs && e.locked && this.fragments >= e.needs) {
           e.locked = false
           changed = true
@@ -912,6 +967,169 @@ export class Game {
     this.messages = []
     this.msg = null
     saveGame(this)
+  }
+
+  // ---------------------------------------------------------------- chapters
+
+  showCard(card, then) {
+    this.card = { ...card, t: 0, then }
+    this.mode = 'card'
+    this.messages = []
+    this.msg = null
+    this.audio.loop('flood', false)
+    this.audio.setWing('title', false)
+  }
+
+  // The end of a chapter: a card, then both men move on to where the next chapter begins.
+  endChapter(id) {
+    if (this.flags.has(`done-${id}`) || this.mode === 'card') return
+    const card = CHAPTER_CARDS[id]
+    this.showCard(card, () => {
+      this.flags.add(`done-${id}`)
+      if (card.next !== 4) return
+      this.chapter = 4
+      const at = [START.samir, START.elias]
+      this.chars.forEach((c, i) => {
+        Object.assign(c, { room: at[i].room, x: at[i].x, y: at[i].y, z: at[i].z, vz: 0, climbing: null })
+        c.riding = false
+        c.setEntry()
+      })
+      this.combined = false
+      this.active = 0
+      const road = this.room(START.samir.room)
+      road.visited = true
+      road.takeSnapshot()
+      this.showCard(CHAPTER_CARDS[4], () => {
+        for (const [s, t] of INTRO) this.say(s, t)
+        this.musicForRoom()
+        saveGame(this)
+      })
+    })
+    saveGame(this)
+  }
+
+  // ---------------------------------------------------------------- carrying and exchanging
+
+  itemNoun(item) {
+    return item.kind === 'rubbing' ? 'the rubbing' : `the ${item.name.toLowerCase()}`
+  }
+
+  // Walk into a small object to pick it up. Each man carries one thing at a time.
+  pickUp(c, room, item) {
+    if (item.kind === 'lamp' && c.kind === 'samir') {
+      c.lamp = true
+      this.flags.add('samir-lamp')
+      this.audio.evidence()
+      this.say('Samir', "A lamp of my own. Now let's see what's down in the dark.")
+      this.checkSeals(true)
+      saveGame(this)
+      return true
+    }
+    if (item.kind === 'rubbing' && c.kind === 'elias') {
+      this.readRubbing(item)
+      return true
+    }
+    if (c.carrying) {
+      this.tip(`full-${c.kind}`, `${c.short}'s hands are full. Send ${this.itemNoun(c.carrying)} on first.`)
+      return false
+    }
+    c.carrying = item
+    this.audio.page()
+    this.say(c.short, item.pickup || `${item.name}. I'll take that.`)
+    saveGame(this)
+    return true
+  }
+
+  // Samir can't read, but he can take a rubbing for Elias to read up above.
+  takeRubbing(c, room, stele) {
+    if (c.carrying) {
+      this.say('Samir', `I can't take a rubbing with ${this.itemNoun(c.carrying)} in my hands.`)
+      return
+    }
+    c.carrying = { kind: 'rubbing', name: `Rubbing: ${stele.title}`, of: stele.id, room: room.id }
+    this.audio.page()
+    this.say('Samir', "Squiggles and birds. But paper and charcoal: I'll take a rubbing and send it up to the Doctor.")
+    this.tip(
+      'rubbing',
+      'Samir has a rubbing. Send it to Elias through a lift, grille or well (E), and Elias can read it.',
+    )
+    saveGame(this)
+  }
+
+  readRubbing(item) {
+    const room = this.room(item.room)
+    const stele = room && room.objects.find((o) => o.id === item.of)
+    if (!stele) return
+    this.say('Elias', "Samir's rubbing! Smudged, but legible. Let me see...")
+    this.understand(room, stele, true)
+  }
+
+  // E at a book lift, grille or well: send what you carry to its twin, or take what's waiting.
+  useHatch(c, room, h) {
+    const twin = this.findObject(h.pair)
+    const how = { lift: 'the book lift', grille: 'the grille', well: 'the well bucket' }[h.style] || 'the hatch'
+    if (c.carrying) {
+      if (!twin) return
+      if (twin.tray) {
+        this.say(c.short, `There's something still waiting at the other end of ${how}.`)
+        return
+      }
+      if (h.tray) {
+        this.say(c.short, `Something has come through ${how}. I'll need my hands free to take it.`)
+        return
+      }
+      twin.tray = c.carrying
+      c.carrying = null
+      this.audio.rope()
+      const other = c.kind === 'samir' ? this.elias : this.samir
+      this.say(c.short, h.sendLine || `Into ${how} it goes.`)
+      this.tip(`sent-${c.kind}`, `Switch to ${other.short} (Tab) and press E at ${how} to take it out.`)
+      saveGame(this)
+      return
+    }
+    if (h.tray) {
+      const item = h.tray
+      if (item.kind === 'rubbing' && c.kind === 'samir') {
+        this.say('Samir', 'My own rubbing, back again. It needs to go up to the Doctor.')
+        return
+      }
+      h.tray = null
+      if (!this.pickUp(c, room, item)) h.tray = item
+      return
+    }
+    this.say(c.short, h.emptyLine || `${how[0].toUpperCase()}${how.slice(1)} is empty.`)
+  }
+
+  findObject(id) {
+    for (const r of this.rooms.values()) {
+      const o = r.objects.find((ob) => ob.id === id)
+      if (o) return o
+    }
+    return null
+  }
+
+  // A key opens its door when you walk up to it.
+  tryKeys(c) {
+    if (!c.carrying || c.carrying.kind !== 'key') return
+    const room = this.room(c.room)
+    for (const e of room.exits) {
+      if (!e.locked || e.key !== c.carrying.opens) continue
+      const cx = e.side === 'n' || e.side === 's' ? e.at + 0.5 : e.side === 'w' ? 0 : room.w
+      const cy = e.side === 'w' || e.side === 'e' ? e.at + 0.5 : e.side === 'n' ? 0 : room.d
+      if (Math.hypot(c.cx - cx, c.cy - cy) > 1.1) continue
+      e.locked = false
+      room.rebuild()
+      const t = this.room(e.to)
+      const back = t && t.exits.find((b) => b.to === room.id && b.side === OPPOSITE[e.side])
+      if (back && back.key === e.key) {
+        back.locked = false
+        t.rebuild()
+      }
+      c.carrying = null
+      this.audio.gate()
+      this.say(c.short, e.unlockLine || 'The key turns. Open!')
+      saveGame(this)
+    }
   }
 
   // ---------------------------------------------------------------- ropes, plates, gates, levers
@@ -1075,18 +1293,18 @@ export class Game {
     for (const c of this.chars) {
       if (c.room !== room.id || c.dead || c.riding || c.caughtT > 0) continue
       const near = Math.hypot(c.cx - (o.x + o.w / 2), c.cy - (o.y + o.d / 2)) < 0.62
-      if (near && c.z < o.z + o.h && c.z + c.h > o.z) this.caught(c)
+      if (near && c.z < o.z + o.h && c.z + c.h > o.z) this.caught(c, o)
     }
   }
 
-  caught(c) {
+  caught(c, man) {
     this.audio.caught()
-    const lines = [
+    const lines = (man && man.lines) || [
       "Oi! This is Mr Crane's dig. Out you go.",
       'Back the way you came, and stay there!',
       'Mr Rook said no visitors. That means you.',
     ]
-    this.say("Rook's man", lines[Math.floor(Math.random() * lines.length)])
+    this.say(man && man.lines ? "Crane's man" : "Rook's man", lines[Math.floor(Math.random() * lines.length)])
     if (this.combined) {
       this.combined = false
       this.elias.riding = false

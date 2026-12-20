@@ -43,7 +43,7 @@ export function makeObject(def) {
       // Hangs from an anchor ring at the top (z + h). `ledge` is the side the ledge is on.
       o.w = 0.4
       o.d = 0.4
-      o.tied = false
+      o.tied = !!def.tied
       o.ledge ??= 'n'
       break
     case 'plate':
@@ -64,6 +64,16 @@ export function makeObject(def) {
     case 'stele':
     case 'plaque':
       o.read = false
+      break
+    case 'hatch':
+      // A book lift, a grille or a well: paired with a twin elsewhere (`pair`). `tray` holds what was sent.
+      o.tray ??= null
+      break
+    case 'item':
+      o.w = 0.4
+      o.d = 0.4
+      o.h = 0.4
+      o.collected = false
       break
     case 'evidence':
       o.w = 0.4
@@ -89,6 +99,7 @@ export function isSolid(o) {
     case 'wheel':
     case 'plate':
     case 'lever':
+    case 'hatch':
       return true
     case 'gate':
       return o.lift < 1.75

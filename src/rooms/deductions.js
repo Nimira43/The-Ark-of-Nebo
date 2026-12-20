@@ -3,6 +3,32 @@
 // anywhere on the mountain; otherwise the insight is a flag that an inscription `requires`.
 
 export const DEDUCTIONS = [
+  // Chapter 1: Jerusalem
+  {
+    id: 'insight-woodshed',
+    a: 'jer-shekalim',
+    b: 'jer-wood-stele',
+    title: 'Samir is under the Chamber of the Wood',
+    text: "The Mishnah says a priest saw a paving stone unlike the others in the Chamber of the Wood, and died before he could tell. Samir's rubbing comes from a lintel marked 'the Chamber of the Wood'. If there's a hiding place, it's right above his head.",
+    say: "The loose stone! Samir's lintel is the Chamber of the Wood itself. If Josiah hid the Ark anywhere, it's right there, above him. Samir, look up!",
+    reveals: 'niche-steps',
+  },
+  {
+    id: 'insight-josiah',
+    a: 'jer-yoma',
+    b: 'jer-ev6',
+    title: "Josiah's hiding place was empty",
+    text: "The Talmud says Josiah hid the Ark under the woodshed, and the niche is there. But it held smugglers' goods in Suleiman's day, and nothing else. Whatever happened to the Ark, it isn't under the Temple. The first theory fails.",
+    say: "So the niche is real, and it's empty, and was used by smugglers three centuries ago. Josiah's Ark isn't under the Temple. One theory down. Samir, come on out of there.",
+  },
+  {
+    id: 'insight-journey',
+    a: 'jer-catalogue',
+    b: 'jer-ev1',
+    title: 'The Journey of Jeremiah was real enough to catalogue',
+    text: "Ashdown's card says 'Journey of J.: Greek... ask at Mendel's'. The Mendel catalogue lists 'The Journey of Jeremiah, with a map', in a cliff monastery above the Kidron, in 1724. Forgery or not, a copy existed, and the trail runs east.",
+    say: "The Journey of Jeremiah, with a map! It was real enough for a monk to catalogue. That's what Ashdown came for. Leah, is there a way down to the cisterns from here?",
+  },
   {
     id: 'insight-memorial',
     a: 'apse-plaque',

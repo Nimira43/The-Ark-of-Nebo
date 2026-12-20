@@ -11,6 +11,8 @@ import { MUKHAYYAT } from './rooms/mukhayyat.js'
 import { PISGAH } from './rooms/pisgah.js'
 import { MUSA } from './rooms/musa.js'
 import { SANCTUARY } from './rooms/sanctuary.js'
+import { JERUSALEM } from './rooms/jerusalem.js'
+export { JER_START, JER_INTRO, CHAPTER_CARDS } from './rooms/jerusalem.js'
 export { DEDUCTIONS } from './rooms/deductions.js'
 
 const blk = (x, y, z, w, d, h, extra = {}) => ({ type: 'block', x, y, z, w, d, h, ...extra })
@@ -580,4 +582,6 @@ const BASE = [
 const BASE_WING = { road: 'hub', camp: 'hub', lintel: 'hub' }
 for (const r of BASE) r.wing = BASE_WING[r.id] || 'musa'
 
-export const ROOMS = [...BASE, ...HUB, ...SIYAGHA, ...MUKHAYYAT, ...PISGAH, ...MUSA, ...SANCTUARY].map(expand)
+export const ROOMS = [...JERUSALEM, ...BASE, ...HUB, ...SIYAGHA, ...MUKHAYYAT, ...PISGAH, ...MUSA, ...SANCTUARY].map(
+  expand,
+)

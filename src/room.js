@@ -15,10 +15,13 @@ export class Room {
     this.visited = false
     this.map = def.map || [0, 0]
     this.surveyed = false
-    this.exits = (def.exits || []).map((e) => ({ ...e, locked: e.locked || !!e.needs }))
+    this.exits = (def.exits || []).map((e) => ({ ...e, locked: e.locked || !!e.needs || !!e.key || !!e.flag }))
     this.wing = def.wing || 'hub'
     this.unmappable = !!def.unmappable
     this.ending = !!def.ending
+    this.chapterEnd = def.chapterEnd || null
+    this.autoMap = !!def.autoMap
+    this.only = def.only || null
     this.onEnter = def.onEnter || null
     this.fired = false
     this.water = def.water || 0

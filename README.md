@@ -3,7 +3,7 @@
 ## by Nick Rabone
 
 An isometric exploration and puzzle adventure in the spirit of *Head Over Heels*.
-Mount Nebo, 1888. Vanilla JavaScript, Canvas 2D and Vite. No engine, no dependencies at runtime.
+Jerusalem and Mount Nebo, 1888. Vanilla JavaScript, Canvas 2D and Vite. No engine, no dependencies at runtime.
 
 ## Run it
 
@@ -22,6 +22,7 @@ Then open the address Vite prints (usually http://localhost:5173).
 | Space | Jump |
 | Tab or Q | Switch between Samir and Elias |
 | E | Use whatever is nearest: read (Elias), turn a wheel or tie a rope (Samir), pull a lever (either), or survey the room (Samir, away from anything else) |
+| E at a book lift, grille or well | Send what you're carrying to the other man, or take out what he sent |
 | Up at a rope | Climb it. Down to descend, Space to let go |
 | C | Leg-up: Elias climbs onto Samir's shoulders, or climbs down |
 | N | Notebook |
@@ -31,6 +32,33 @@ Then open the address Vite prints (usually http://localhost:5173).
 | V / B | Music on / off · sound effects on / off (remembered) |
 | Enter or X | Skip a message |
 | H | Help |
+
+## Chapter 1: Jerusalem
+
+A new game now starts here, in spring 1888, with a chapter card. **25 rooms and 6 fragments.** Elias and Samir are apart for the whole chapter:
+
+| Who | Rooms | Areas |
+|---|---|---|
+| Elias, above ground | 12 | The PEF office, the archive wing, a synagogue library and its genizah, the Mendel house and collection |
+| Samir, below ground | 12 | Warren's shaft and gallery, the old cellar, the dark and plastered cisterns, the conduit, the well bottom, the rooms below the woodshed, the old drain |
+| Both | 1 | The Great Cistern, where the chapter ends |
+
+New systems:
+
+- **Separated play.** Tab still switches between them, wherever they are. Elias's rooms map themselves (from the Ordnance Survey of Jerusalem); Samir surveys his own as usual.
+- **Carrying.** Walk into a small object to pick it up. Each man carries one thing at a time; the HUD shows what.
+- **Exchange points.** A book lift (reading room ↔ old cellar), a grille (synagogue courtyard ↔ under the grille) and a well (Mendel house ↔ well bottom). E at one sends what you carry to its twin, or takes out what's waiting there.
+- **Keys** open locked doors (with a keyhole) when you walk up to them carrying the key.
+- **Samir's lamp.** Once Elias sends him one, Samir lights dark rooms on his own.
+- **Rubbings.** Samir can't read, but at some inscriptions E takes a rubbing. Send it to Elias and he reads it the moment he takes it out.
+- **Doors that open when you understand something:** an insight in the notebook opens them.
+- **Chapter cards and the chapter end.** When both men reach the Great Cistern, Chapter 1 ends and the game moves on to Mount Nebo (Chapter 4), via a card that notes Chapters 2 and 3 are still to come.
+
+The chapter's story: the PEF office has been burgled by one of Crane's men, who fled through Warren's shafts. Samir follows him below while Elias works through the archives. The **Josiah theory** (the Talmud says Josiah hid the Ark under the Temple's woodshed) leads Samir to a real hiding niche: empty, and used by smugglers in Suleiman's day. The Mendel catalogue then gives the first real clue: *The Journey of Jeremiah, with a map*, in a cliff monastery on the road to the Dead Sea.
+
+Three new deductions: the Mishnah's loose stone + Samir's rubbing (reveals steps to the niche); the Talmud page + the empty niche (opens Samir's way on); the Mendel catalogue + Ashdown's index card (opens Elias's way down to the Great Cistern).
+
+Saves from before Chapter 1 carry on where they were, on Mount Nebo. To play Jerusalem, press **N** on the title screen for a new game.
 
 ## Part 1: the Pilgrims' Road
 
@@ -106,7 +134,7 @@ Run `npm run dev` and open `/editor.html` (usually http://localhost:5173/editor.
 
 ## Mount Nebo and the Hidden Sanctuary (Chapters 4 and 5)
 
-The whole mountain is now built: **110 rooms and 37 fragments**, in six areas.
+The whole mountain is built: **110 rooms and 37 fragments**, in six areas. With Jerusalem the game has **135 rooms and 43 fragments**.
 
 | Wing | Rooms | Fragments | Character |
 |---|---|---|---|
@@ -120,13 +148,13 @@ The whole mountain is now built: **110 rooms and 37 fragments**, in six areas.
 New systems:
 
 - **Notebook deductions.** In the notebook (N), choose an entry with Up/Down and press Enter, then choose a second one and press Enter again. If they belong together, Elias works something out: an **Insight**. Four insights open the way at key points (the apse, the summit, the empty tomb and the Sanctuary's chasm). Inscriptions that need one say so when Elias reads them.
-- **Sealed doors** show how many fragments they ask for. The Court of the Seal opens at **20**, the vault at **26** (of 37).
+- **Sealed doors** show how many fragments they ask for. The Court of the Seal opens at **24**, the vault at **30** (of 43, as in the Story Bible).
 - **Room events:** Crane's dynamite reshapes the Blast Site, Crane himself turns up at the empty tomb and again in the Sanctuary.
 - **Unmappable rooms:** in the Sanctuary's turning passages the Survey Kit won't work.
 - **The ending,** with the extended version for players who find every fragment.
 - **The map** now shows one wing at a time: whichever you're standing in.
 
-Run `npm run verify` after editing rooms: it checks every door matches up, and that every room and fragment can be reached by Samir or Elias when played forwards (add `-- -v` for a room-by-room report).
+Run `npm run verify` after editing rooms: it checks every door matches up, and that every room, fragment and carried object can be reached when played forwards, from Jerusalem (each man in his own rooms) and from the start of Mount Nebo (add `-- -v` for a room-by-room report).
 
 Room data lives in `src/rooms.js` (the first 13 rooms) and `src/rooms/*.js` (one file per wing). Newer rooms are written as character grids (see `src/layout.js` for the key) and placed on the wing's map; doors between neighbouring rooms are added automatically (`src/rooms/kit.js`). Deductions are in `src/rooms/deductions.js`.
 
@@ -134,7 +162,7 @@ Room data lives in `src/rooms.js` (the first 13 rooms) and `src/rooms/*.js` (one
 
 Everything is synthesised in the browser with Web Audio (`src/audio.js`); there are no sound files. Sound starts with your first key press, because browsers don't allow it before then.
 
-- **Music** is in a Hijaz-style mode built around a four-note **Ark motif**, which opens every wing's theme and returns every so often. Each wing has its own root, pace and colour: a steady hub, rippling water for the Springs, a slow choir-like pad for Siyagha, a frame drum for Crane's Mukhayyat, wide-open phrases for Pisgah, and near-silence in the Sanctuary. Dark rooms are quieter and lower. The melody changes instrument when you switch character: a plucked **oud** for Elias, a breathy **ney** flute for Samir. The ending plays both together.
+- **Music** is in a Hijaz-style mode built around a four-note **Ark motif**, which opens every wing's theme and returns every so often. Each wing has its own root, pace and colour: a lighter, busier theme for Elias's Jerusalem and a slow, dripping one for Samir's cisterns, a steady hub, rippling water for the Springs, a slow choir-like pad for Siyagha, a frame drum for Crane's Mukhayyat, wide-open phrases for Pisgah, and near-silence in the Sanctuary. Dark rooms are quieter and lower. The melody changes instrument when you switch character: a plucked **oud** for Elias, a breathy **ney** flute for Samir. The ending plays both together.
 - **Sound effects** for jumps and landings, footsteps (and wading), reading, hidden geometry appearing, evidence (the motif again), insights, wheels and rushing water, the flood's rumble and rising water, dynamite, Rook's men whistling, being caught, gates, levers, plates, ropes, surveying, crumbling floors and sealed doors opening.
 
 ## Project layout
@@ -146,7 +174,7 @@ src/
   game.js        game state, update loop, abilities, rooms, death and reset
   physics.js     AABB collision, step-up, pushing, riders, gravity
   room.js        room loading, static collision (floor, walls, doors), snapshots
-  rooms.js       the room data for the slice
+  rooms.js       the first 13 rooms, and the full room list (wings in rooms/)
   save.js        saving and loading (localStorage)
   audio.js       synthesised sound effects and music
   entities.js    object types and which are solid
@@ -168,10 +196,10 @@ A door's `at` is the tile index along its wall and `z` the height of its thresho
 
 The quickest way to make rooms is the editor (above). By hand:
 
-Object types: `block`, `pushable` (add `fixed` to stop it being pushed, `floats` to make it a raft), `ghost` (with a `group`), `stele` and `plaque` (with `text`, `gloss`, `readZ` and optional `reveals`), `evidence`, `fragile`, `trap`, `wheel` (with an `action`: the room, water level and rate it sets, and `drain` seconds for a wrong wheel), `patrol` (with a `path` of waypoints and a `speed`), `rope` (hangs from `z + h` down to `z`; `ledge` is the side the ledge is on), `plate` (`heavy: false` lets Elias work it too), `gate` (with the `plate` id that lifts it) and `lever` (with the `gate` id it locks open).
+Object types: `hatch` (`style` lift, grille or well, and the `pair` id of its twin), `item` (with an `item`: `kind` key, lamp or rubbing, a `name`, and for keys the door `opens`), `block`, `pushable` (add `fixed` to stop it being pushed, `floats` to make it a raft), `ghost` (with a `group`), `stele` and `plaque` (with `text`, `gloss`, `readZ` and optional `reveals`), `evidence`, `fragile`, `trap`, `wheel` (with an `action`: the room, water level and rate it sets, and `drain` seconds for a wrong wheel), `patrol` (with a `path` of waypoints and a `speed`), `rope` (hangs from `z + h` down to `z`; `ledge` is the side the ledge is on), `plate` (`heavy: false` lets Elias work it too), `gate` (with the `plate` id that lifts it) and `lever` (with the `gate` id it locks open).
 
-Room options: `water` (starting level), `flood` (`delay`, `to`, `rate`), `dark`, `map` (position on the mosaic map). Exits can be `locked`: shut from this side until someone comes through from the other.
+Room options: `water` (starting level), `flood` (`delay`, `to`, `rate`), `dark`, `map` (position on the mosaic map), `only` (the one man whose room it is), `autoMap`, `chapterEnd`. Exits can be `locked` (shut from this side until someone comes through from the other), `key` (opened by carrying that key to it), `flag` (opened by an insight) or `needs` (a number of fragments). Steles can be `rubbing: true`.
 
 ## Next
 
-- Chapters 1 to 3: Jerusalem, the Dead Sea and Madaba, with Elias and Samir apart (the fragment counts on the sealed doors will rise to the Story Bible's 24 and 30 once those chapters add their fragments)
+- Chapters 2 and 3: the Dead Sea and Madaba, with Elias and Samir still apart (a cliff basket and a messenger boy as exchange points), ending in their reunion

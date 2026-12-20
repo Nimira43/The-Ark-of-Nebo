@@ -53,6 +53,8 @@ export class Character {
     this.riding = false
     this.dead = false
     this.deathT = 0
+    this.carrying = null
+    this.lamp = false
     this.setEntry()
   }
 

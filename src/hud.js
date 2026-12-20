@@ -1,5 +1,6 @@
 import { VIEW_W, VIEW_H, HUD_H } from './config.js'
 import { drawCharacter } from './sprites.js'
+import { drawItemIcon } from './render.js'
 
 const GOLD = '#e8c15a'
 
@@ -10,7 +11,10 @@ export const WINGS = {
   mukhayyat: 'Mukhayyat, the ruined town',
   pisgah: 'Pisgah, the cliffs and caves',
   sanctuary: 'The Hidden Sanctuary',
+  'jer-above': 'Elias, above ground',
+  'jer-below': 'Samir, below ground',
 }
+const regionOf = (wing) => (wing.startsWith('jer') ? 'Jerusalem' : 'Mount Nebo')
 const SERIF = 'Georgia, "Times New Roman", serif'
 
 export function wrapText(ctx, text, maxW) {
@@ -62,7 +66,13 @@ export function drawHud(ctx, g) {
     ctx.fillText(c.short, x + 40, y0 + 22)
     ctx.font = `10px ${SERIF}`
     ctx.fillStyle = '#c9b48f'
-    ctx.fillText(c.skills, x + 40, y0 + 36)
+    if (c.carrying) {
+      drawItemIcon(ctx, c.carrying, x + 136, y0 + 18)
+      ctx.fillStyle = '#e8d29a'
+      const label =
+        c.carrying.kind === 'rubbing' ? 'carrying a rubbing' : `carrying the ${c.carrying.name.toLowerCase()}`
+      ctx.fillText(label, x + 40, y0 + 36)
+    } else ctx.fillText(c.skills + (c.lamp ? ' · lamp' : ''), x + 40, y0 + 36)
     ctx.fillStyle = '#8f7a5c'
     const where = c.room === viewRoom.id ? (g.combined ? 'Leg-up' : 'here') : g.room(c.room).name
     ctx.fillText(where, x + 40, y0 + 50)
@@ -132,7 +142,7 @@ export function drawTitle(ctx, g) {
   ctx.fillText('A mystery hidden for 2,500 years', VIEW_W / 2, 190)
   ctx.font = `12px ${SERIF}`
   ctx.fillStyle = '#c9b48f'
-  ctx.fillText('Mount Nebo · 1888', VIEW_W / 2, 225)
+  ctx.fillText('Jerusalem and Mount Nebo · 1888', VIEW_W / 2, 225)
   if (Math.floor(g.time * 2) % 2 === 0) {
     ctx.fillStyle = GOLD
     ctx.font = `bold 14px ${SERIF}`
@@ -151,6 +161,7 @@ const HELP = [
   ['Space', 'Jump'],
   ['Tab or Q', 'Switch between Samir and Elias'],
   ['E', 'Use: read, turn wheels, tie ropes, pull levers, survey'],
+  ['E at lift / well', 'Send what you carry, or take what was sent (grilles too)'],
   ['Up at a rope', 'Climb it (Down to descend, Space lets go)'],
   ['C', 'Leg-up: Elias climbs onto Samir, or climbs down'],
   ['N / M', 'Notebook (Enter on two entries to connect them) / map'],
@@ -160,23 +171,23 @@ const HELP = [
 ]
 
 export function drawHelp(ctx) {
-  panel(ctx, 110, 40, VIEW_W - 220, 280, 'rgba(20,13,8,0.96)', GOLD)
+  panel(ctx, 70, 26, VIEW_W - 140, 304, 'rgba(20,13,8,0.96)', GOLD)
   ctx.fillStyle = GOLD
   ctx.font = `bold 18px ${SERIF}`
   ctx.textAlign = 'center'
-  ctx.fillText('Controls', VIEW_W / 2, 68)
+  ctx.fillText('Controls', VIEW_W / 2, 54)
   ctx.textAlign = 'left'
   HELP.forEach(([k, v], i) => {
     ctx.font = `bold 12px ${SERIF}`
     ctx.fillStyle = GOLD
-    ctx.fillText(k, 140, 96 + i * 19)
+    ctx.fillText(k, 96, 82 + i * 21)
     ctx.font = `12px ${SERIF}`
     ctx.fillStyle = '#efe4cc'
-    ctx.fillText(v, 250, 96 + i * 19)
+    ctx.fillText(v, 236, 82 + i * 21)
   })
   ctx.fillStyle = '#8f7a5c'
   ctx.font = `italic 11px ${SERIF}`
-  ctx.fillText('Press H or Esc to close', 140, 306)
+  ctx.fillText('Press H or Esc to close', 96, 318)
 }
 
 export function drawNotebook(ctx, g) {
@@ -241,6 +252,9 @@ const MAP_TONES = {
   nebo: ['#c99a63', '#b8884f', '#d6ab74', '#a97b48'],
   moon: ['#5d6f94', '#4f6085', '#6a7da3', '#45557a'],
   basin: ['#3f8f9e', '#4b9faa', '#357f8c', '#5aa9b0'],
+  jerusalem: ['#e3d6b8', '#d4c5a4', '#ecdfc6', '#c9b994'],
+  office: ['#9a6a42', '#86593a', '#c9bd9c', '#a8744a'],
+  cistern: ['#6c6258', '#7f6a5a', '#5a524a', '#8a7462'],
 }
 
 function rows_(rooms) {
@@ -266,10 +280,17 @@ export function drawMap(ctx, g) {
   }
   ctx.fillStyle = GOLD
   ctx.font = `bold 15px ${SERIF}`
-  ctx.fillText(`Mount Nebo · ${WINGS[g.room(g.viewChar.room).wing] || ''}`, x0 + 16, y0 + 24)
+  const vw = g.room(g.viewChar.room).wing
+  ctx.fillText(`${regionOf(vw)} · ${WINGS[vw] || ''}`, x0 + 16, y0 + 24)
   ctx.font = `italic 10px ${SERIF}`
   ctx.fillStyle = '#c9b48f'
-  ctx.fillText('Surveyed rooms are laid in mosaic. Samir surveys with E. M or Esc to close.', x0 + 16, y0 + 40)
+  ctx.fillText(
+    vw === 'jer-above'
+      ? "Elias's rooms are drawn from the Ordnance Survey of Jerusalem. M or Esc to close."
+      : 'Surveyed rooms are laid in mosaic. Samir surveys with E. M or Esc to close.',
+    x0 + 16,
+    y0 + 40,
+  )
 
   const wing = g.room(g.viewChar.room).wing
   const rooms = [...g.rooms.values()].filter((r) => r.wing === wing)
@@ -352,6 +373,50 @@ export function drawMap(ctx, g) {
     })
   }
   ctx.restore()
+}
+
+// A chapter card: the chapter, its place, and a few lines of story, over a dark mosaic.
+export function drawCard(ctx, g) {
+  const c = g.card
+  ctx.fillStyle = '#07050a'
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H)
+  for (let y = 0; y < VIEW_H; y += 10) {
+    for (let x = 0; x < VIEW_W; x += 10) {
+      const v = hash(x, y)
+      ctx.fillStyle = v > 0.94 ? 'rgba(232,193,90,0.22)' : v > 0.5 ? '#110c08' : '#0d0906'
+      ctx.fillRect(x + 1, y + 1, 8, 8)
+    }
+  }
+  const fade = (at) => Math.max(0, Math.min(1, (c.t - at) / 1.2))
+  ctx.textAlign = 'center'
+  ctx.globalAlpha = fade(0)
+  ctx.fillStyle = '#c9b48f'
+  ctx.font = `italic 13px ${SERIF}`
+  ctx.fillText(c.kicker, VIEW_W / 2, 70)
+  ctx.fillStyle = GOLD
+  ctx.font = `bold 30px ${SERIF}`
+  ctx.fillText(c.title, VIEW_W / 2, 108)
+  ctx.font = `12px ${SERIF}`
+  ctx.fillStyle = '#c9b48f'
+  ctx.fillText(c.sub, VIEW_W / 2, 130)
+  ctx.font = `13px ${SERIF}`
+  let y = 175
+  c.lines.forEach((text, i) => {
+    ctx.globalAlpha = fade(1 + i * 1.2)
+    ctx.fillStyle = '#efe4cc'
+    for (const l of wrapText(ctx, text, VIEW_W - 140)) {
+      ctx.fillText(l, VIEW_W / 2, y)
+      y += 18
+    }
+    y += 8
+  })
+  ctx.globalAlpha = 1
+  if (c.t > 1.5 && Math.floor(g.time * 2) % 2 === 0) {
+    ctx.fillStyle = GOLD
+    ctx.font = `bold 12px ${SERIF}`
+    ctx.fillText('Press ENTER', VIEW_W / 2, VIEW_H - 30)
+  }
+  ctx.textAlign = 'left'
 }
 
 // The ending: lines appear one at a time over a dark mosaic.

@@ -1,7 +1,19 @@
 // Static reachability check for every room: can Samir and Elias get from each door to the
 // other doors and to the evidence, given what each of them can climb and jump?
 // Assumes puzzles are solved (hidden geometry revealed, ropes tied, gates open, rafts risen).
-import { ROOMS, START } from '../src/rooms.js'
+import { ROOMS, START, JER_START } from '../src/rooms.js'
+
+// Where play starts: Jerusalem (Chapter 1), each man on his own, and Mount Nebo (Chapter 4),
+// where both arrive together once Chapter 1 is done.
+const STARTS = [
+  { room: JER_START.samir.room, who: ['samir'], at: JER_START },
+  { room: JER_START.elias.room, who: ['elias'], at: JER_START },
+  { room: START.samir.room, who: ['samir', 'elias'], at: START },
+]
+const startsIn = (room) => STARTS.filter((st) => st.room === room.id)
+const whoFor = (room, list = ['samir', 'elias']) => (room.only ? list.filter((w) => w === room.only) : list)
+// Evidence and things to carry both have to be reachable.
+const things = (room) => room.objects.filter((o) => o.type === 'evidence' || o.type === 'item')
 
 const ABIL = {
   samir: { up: 1.35, gap: 1, gapRise: 0.6, heavy: true },
@@ -103,14 +115,15 @@ for (const room of ROOMS) {
     const [dx, dy] = doorTile(room, e)
     if (e.at < 0 || dx >= room.w || dy >= room.d) problems.push(`${room.id}: door ${e.side}${e.at} is off the wall`)
   }
-  const entries = room.id === START.samir.room ? [...room.exits, { start: true }] : room.exits
-  const res = {}
-  for (const who of ['samir', 'elias']) {
+  const entries = [...room.exits, ...startsIn(room).map((st) => ({ start: st }))]
+  const res = { samir: { doors: new Set(), evidence: new Set() }, elias: { doors: new Set(), evidence: new Set() } }
+  for (const who of whoFor(room)) {
     const doors = new Set()
     const evidence = new Set()
     for (const en of entries) {
-      if (en.locked && !en.needs) continue
-      const from = en.start ? [Math.floor(START[who].x), Math.floor(START[who].y)] : doorTile(room, en)
+      if (en.locked && !en.needs && !en.key && !en.flag) continue
+      if (en.start && !en.start.who.includes(who)) continue
+      const from = en.start ? [Math.floor(en.start.at[who].x), Math.floor(en.start.at[who].y)] : doorTile(room, en)
       const { seen, H } = reach(room, who, from)
       const fh = H[from[0]][from[1]]
       if (!en.start && Math.abs(fh - (en.z || 0)) > 0.35)
@@ -119,8 +132,7 @@ for (const room of ROOMS) {
         const [x, y] = doorTile(room, e)
         if (seen.has(`${x},${y}`) && Math.abs(H[x][y] - (e.z || 0)) <= 0.35) doors.add(`${e.side}${e.at}>${e.to}`)
       }
-      for (const o of room.objects) {
-        if (o.type !== 'evidence') continue
+      for (const o of things(room)) {
         const x = Math.floor(o.x + 0.2)
         const y = Math.floor(o.y + 0.2)
         if (seen.has(`${x},${y}`) && Math.abs(H[x][y] - o.z) <= 0.4) evidence.add(o.id)
@@ -130,14 +142,14 @@ for (const room of ROOMS) {
   }
   const allDoors = room.exits.map((e) => `${e.side}${e.at}>${e.to}`)
   const missingDoors = allDoors.filter((d) => !res.samir.doors.has(d) && !res.elias.doors.has(d))
-  const ev = room.objects.filter((o) => o.type === 'evidence').map((o) => o.id)
+  const ev = things(room).map((o) => o.id)
   const missingEv = ev.filter((id) => !res.samir.evidence.has(id) && !res.elias.evidence.has(id))
   if (missingDoors.length && !room.verifySkip) problems.push(`${room.id}: nobody can reach ${missingDoors.join(', ')}`)
   if (missingEv.length && !room.verifySkip)
     problems.push(`${room.id}: nobody can reach evidence ${missingEv.join(', ')}`)
   report.push(
     `${room.id.padEnd(18)} S:${[...res.samir.doors].length}/${allDoors.length} E:${[...res.elias.doors].length}/${allDoors.length} ev:${ev.length - missingEv.length}/${ev.length}` +
-      (res.elias.doors.size < allDoors.length
+      (res.elias.doors.size < allDoors.length && room.only !== 'samir'
         ? `  Elias can't: ${allDoors.filter((d) => !res.elias.doors.has(d)).join(' ')}`
         : ''),
   )
@@ -148,37 +160,37 @@ for (const room of ROOMS) {
 const edges = new Map()
 const evAt = new Map()
 for (const room of ROOMS) {
-  const entries = [...room.exits.map((e) => ({ ...e, key: `${room.id}|${e.side}${e.at}` }))]
-  if (room.id === START.samir.room) entries.push({ start: true, key: `${room.id}|start` })
+  const entries = [...room.exits.map((e) => ({ ...e, node: `${room.id}|${e.side}${e.at}` }))]
+  for (const st of startsIn(room)) entries.push({ start: st, node: `${room.id}|start-${st.who.join('+')}` })
   for (const en of entries) {
-    if (en.locked && !en.needs && !en.start) continue
+    if (en.locked && !en.needs && !en.key && !en.flag && !en.start) continue
     const out = new Set()
     const evs = new Set()
-    for (const who of ['samir', 'elias']) {
-      const from = en.start ? [Math.floor(START[who].x), Math.floor(START[who].y)] : doorTile(room, en)
+    for (const who of whoFor(room, en.start ? en.start.who : undefined)) {
+      const from = en.start ? [Math.floor(en.start.at[who].x), Math.floor(en.start.at[who].y)] : doorTile(room, en)
       const { seen, H } = reach(room, who, from)
       for (const e of room.exits) {
         const [x, y] = doorTile(room, e)
         if (seen.has(`${x},${y}`) && Math.abs(H[x][y] - (e.z || 0)) <= 0.35) {
           const t = byId.get(e.to)
           const back = t && t.exits.find((b) => b.to === room.id && b.side === OPP[e.side])
-          if (back && !(back.locked && !back.needs)) out.add(`${t.id}|${back.side}${back.at}`)
+          if (back) out.add(`${t.id}|${back.side}${back.at}`)
           else if (back && back.locked) out.add(`${t.id}|${back.side}${back.at}`) // one-way doors open from the far side
         }
       }
-      for (const o of room.objects) {
-        if (o.type !== 'evidence') continue
+      for (const o of things(room)) {
         const x = Math.floor(o.x + 0.2)
         const y = Math.floor(o.y + 0.2)
         if (seen.has(`${x},${y}`) && Math.abs(H[x][y] - o.z) <= 0.4) evs.add(o.id)
       }
     }
-    edges.set(en.key, out)
-    evAt.set(en.key, evs)
+    edges.set(en.node, out)
+    evAt.set(en.node, evs)
   }
 }
-const seenNodes = new Set([`${START.samir.room}|start`])
-const nq = [`${START.samir.room}|start`]
+const seeds = STARTS.map((st) => `${st.room}|start-${st.who.join('+')}`)
+const seenNodes = new Set(seeds)
+const nq = [...seeds]
 const gotEv = new Set()
 const gotRooms = new Set()
 while (nq.length) {
@@ -192,16 +204,18 @@ while (nq.length) {
     }
   }
 }
-const allEv = ROOMS.flatMap((r) => r.objects.filter((o) => o.type === 'evidence').map((o) => o.id))
+const allEv = ROOMS.flatMap((r) => things(r).map((o) => o.id))
 const lostEv = allEv.filter((id) => !gotEv.has(id))
 const lostRooms = ROOMS.filter((r) => !gotRooms.has(r.id)).map((r) => r.id)
 if (lostRooms.length) problems.push(`not reachable when played forwards: ${lostRooms.join(', ')}`)
 if (lostEv.length) problems.push(`evidence not reachable when played forwards: ${lostEv.join(', ')}`)
-console.log(`Played forwards: ${gotRooms.size}/${ROOMS.length} rooms, ${gotEv.size}/${allEv.length} fragments`)
+console.log(
+  `Played forwards: ${gotRooms.size}/${ROOMS.length} rooms, ${gotEv.size}/${allEv.length} fragments and things to carry`,
+)
 
 // Can the whole mountain be explored from the start? (Room graph through any door either can use.)
-const reachable = new Set([START.samir.room])
-const queue = [START.samir.room]
+const reachable = new Set(STARTS.map((st) => st.room))
+const queue = [...reachable]
 while (queue.length) {
   const r = byId.get(queue.shift())
   for (const e of r.exits || []) {

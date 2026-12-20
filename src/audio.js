@@ -20,6 +20,8 @@ const WINGS = {
   mukhayyat: { root: 53, beat: 0.38, density: 0.45, drum: 0.75, pad: 0.2 },
   pisgah: { root: 55, beat: 0.6, density: 0.35, drum: 0, pad: 0.45, wide: true },
   sanctuary: { root: 46, beat: 1.4, density: 0.08, drum: 0, pad: 0.2 },
+  'jer-above': { root: 51, beat: 0.5, density: 0.42, drum: 0.2, pad: 0.4 },
+  'jer-below': { root: 47, beat: 0.8, density: 0.22, drum: 0, pad: 0.3, ripple: true },
   ending: { root: 50, beat: 0.9, density: 0.25, drum: 0, pad: 0.8, voice: 'both' },
 }
 

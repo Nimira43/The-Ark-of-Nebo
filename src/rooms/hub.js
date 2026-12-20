@@ -66,7 +66,7 @@ const court = room(
     ],
   },
 )
-door(court, 'n', 4, 'san-1', 0, { needs: 20 })
+door(court, 'n', 4, 'san-1', 0, { needs: 24 })
 
 const lookout = room(
   'lookout',

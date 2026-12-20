@@ -18,8 +18,9 @@ const OBJECT_FIELDS = [
   'pulled',
   'locked',
   'lift',
+  'tray',
 ]
-const CHAR_FIELDS = ['room', 'x', 'y', 'z', 'faceLeft', 'faceBack']
+const CHAR_FIELDS = ['room', 'x', 'y', 'z', 'faceLeft', 'faceBack', 'carrying', 'lamp']
 
 function pick(o, fields) {
   const out = {}
@@ -47,6 +48,7 @@ export function saveGame(g) {
   if (g.noSave) return
   const data = {
     version: 1,
+    chapter: g.chapter,
     active: g.active,
     fragments: g.fragments,
     notebook: g.notebook,
@@ -81,6 +83,8 @@ export function loadGame(g) {
   }
   if (!data || data.version !== 1) return false
 
+  // Saves from before Chapter 1 existed are all on Mount Nebo.
+  g.chapter = data.chapter || 4
   g.active = data.active
   g.fragments = data.fragments
   g.notebook = data.notebook || []

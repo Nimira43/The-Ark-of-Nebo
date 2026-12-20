@@ -53,8 +53,65 @@ export const PALETTES = {
   },
 }
 
+// Jerusalem: the pale meleke limestone of the city above, the PEF's offices, and the
+// plastered cisterns and shafts below.
+PALETTES.jerusalem = {
+  bg: '#14110e',
+  floorA: '#ddd0b4',
+  floorB: '#d3c5a7',
+  floorLine: '#b3a283',
+  wallN: '#cdbd9b',
+  wallW: '#ad9d7d',
+  wallTop: '#ebdfc4',
+  wallLine: '#9e8d6d',
+  pit: '#0c0a08',
+  pitWallN: '#4a4033',
+  pitWallW: '#383026',
+  fragile: '#d9cbae',
+  crack: '#7a6a50',
+  ink: '#f0e0a0',
+  stone: 'limestone',
+}
+PALETTES.office = {
+  bg: '#120d0a',
+  floorA: '#8a5a36',
+  floorB: '#7e5231',
+  floorLine: '#5e3b22',
+  wallN: '#bfb595',
+  wallW: '#9c9276',
+  wallTop: '#ded4b5',
+  wallLine: '#8a8066',
+  pit: '#0a0705',
+  pitWallN: '#3a2a1c',
+  pitWallW: '#2a1e14',
+  fragile: '#9a6a42',
+  crack: '#4a2e1a',
+  ink: '#e8c870',
+  stone: 'limestone',
+}
+PALETTES.cistern = {
+  bg: '#07080a',
+  floorA: '#6f655a',
+  floorB: '#675e53',
+  floorLine: '#4f473f',
+  wallN: '#8a6a58',
+  wallW: '#6c5244',
+  wallTop: '#a0826e',
+  wallLine: '#5a4438',
+  pit: '#08161c',
+  pitWallN: '#173038',
+  pitWallW: '#10242a',
+  fragile: '#7f7366',
+  crack: '#3a332c',
+  ink: '#7ab8d8',
+  stone: 'wetstone',
+}
+
 export const MATERIALS = {
   stone: { top: '#d3ab7c', left: '#ab8157', right: '#8e6845', edge: '#5e4128', lines: true },
+  limestone: { top: '#e6dbc2', left: '#c7b999', right: '#aa9c7d', edge: '#6e6249', lines: true },
+  wetstone: { top: '#857a6c', left: '#665d52', right: '#544c43', edge: '#2c2722', lines: true },
+  shelf: { top: '#8a5a36', left: '#6e4628', right: '#5a3920', edge: '#2e1d0d', planks: true },
   moonstone: { top: '#7b8fb2', left: '#5a6b88', right: '#4a5872', edge: '#273248', lines: true },
   column: { top: '#e4cca3', left: '#c2a77d', right: '#a38962', edge: '#6a5236' },
   crate: { top: '#b0824a', left: '#8a5f30', right: '#6f4b26', edge: '#3e2812', planks: true },

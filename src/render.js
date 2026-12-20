@@ -5,7 +5,7 @@ import { isFloorLevel } from './entities.js'
 import { PALETTES, MATERIALS } from './palette.js'
 import { drawCharacter, drawPatrol } from './sprites.js'
 import { groundBelow } from './physics.js'
-import { drawHud, drawMessage, drawTitle, drawHelp, drawNotebook, drawMap, drawEnding } from './hud.js'
+import { drawHud, drawMessage, drawTitle, drawHelp, drawNotebook, drawMap, drawEnding, drawCard } from './hud.js'
 
 function poly(ctx, pts, fill, stroke) {
   ctx.beginPath()
@@ -52,6 +52,10 @@ export class Renderer {
     }
     if (g.mode === 'ending') {
       drawEnding(ctx, g)
+      return
+    }
+    if (g.mode === 'card') {
+      drawCard(ctx, g)
       return
     }
 
@@ -101,6 +105,8 @@ export class Renderer {
       if (it.isChar) this.drawChar(it)
       else if (it.type === 'patrol') this.drawPatrolMan(it)
       else if (it.type === 'evidence') this.drawEvidence(it)
+      else if (it.type === 'item') this.drawItem(it.item, it.x + it.w / 2, it.y + it.d / 2, it.z + 0.2, true)
+      else if (it.type === 'hatch') this.drawHatch(it)
       else if (it.type === 'rope') this.drawRope(it)
       else if (it.type === 'gate') this.drawGate(it)
       else if (it.type === 'lever') this.drawLever(it)
@@ -171,6 +177,21 @@ export class Renderer {
       }
       arch.push(pt(0.08, z + 1.6))
       poly(ctx, arch, e.locked ? pal.wallLine : '#0b0705', pal.wallTop)
+      if (e.locked && e.key) {
+        // A locked door: a brass plate and keyhole.
+        const c = pt(0.5, z + 0.95)
+        const q = pt(0.5, z + 1.25)
+        ctx.fillStyle = '#c9a24a'
+        ctx.beginPath()
+        ctx.ellipse(q.x, q.y, 5, 6.5, 0, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.fillStyle = '#1a120c'
+        ctx.beginPath()
+        ctx.arc(q.x, q.y - 1.5, 1.8, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.fillRect(q.x - 0.8, q.y - 1, 1.6, 4)
+        line(ctx, c, pt(0.5, z + 0.6), '#5e4128', 1)
+      }
       if (e.locked && e.needs) {
         // A sealed door shows how many fragments of evidence it asks for, as carved swords and a number.
         const c = pt(0.5, z + 1.1)
@@ -558,6 +579,78 @@ export class Renderer {
     for (let k = 0; k < 3; k++) ctx.fillRect(s.x - 3, s.y - 2 + k * 2, 6, 0.8)
   }
 
+  // Small things that can be carried: keys, a lamp, a rubbing.
+  drawItem(item, x, y, z, glow) {
+    const g = this.game
+    const { ctx, p } = this
+    const bob = glow ? Math.sin(g.time * 3 + x) * 0.05 : 0
+    const s = p(x, y, z + bob)
+    if (glow) {
+      const gl = ctx.createRadialGradient(s.x, s.y, 1, s.x, s.y, 12)
+      gl.addColorStop(0, 'rgba(170,220,255,0.45)')
+      gl.addColorStop(1, 'rgba(170,220,255,0)')
+      ctx.fillStyle = gl
+      ctx.fillRect(s.x - 12, s.y - 12, 24, 24)
+    }
+    drawItemIcon(ctx, item, s.x, s.y)
+  }
+
+  // A book lift (a wooden cabinet in the wall), an iron grille, or a well head.
+  drawHatch(h) {
+    const { ctx, p } = this
+    const g = this.game
+    const mat = {
+      lift: MATERIALS.crate,
+      grille: MATERIALS.iron,
+      well: MATERIALS[this.pal.stone] || MATERIALS.stone,
+    }[h.style]
+    this.drawBox(h, mat || MATERIALS.stone, 1)
+    const x2 = h.x + h.w
+    const y2 = h.y + h.d
+    const top = h.z + h.h
+    if (h.style === 'grille') {
+      for (let u = 0.15; u < 1; u += 0.17) {
+        line(ctx, p(h.x + u * h.w, h.y + 0.08, top), p(h.x + u * h.w, y2 - 0.08, top), '#1c1a18', 1.5)
+        line(ctx, p(h.x + 0.08, h.y + u * h.d, top), p(x2 - 0.08, h.y + u * h.d, top), '#1c1a18', 1.5)
+      }
+    } else if (h.style === 'well') {
+      const c = p(h.x + h.w / 2, h.y + h.d / 2, top)
+      ctx.fillStyle = '#0b0806'
+      ctx.beginPath()
+      ctx.ellipse(c.x, c.y, 12, 6, 0, 0, Math.PI * 2)
+      ctx.fill()
+      // The winch and its posts
+      line(ctx, p(h.x + 0.1, h.y + h.d / 2, top), p(h.x + 0.1, h.y + h.d / 2, top + 1.1), '#6f4b26', 2.5)
+      line(ctx, p(x2 - 0.1, h.y + h.d / 2, top), p(x2 - 0.1, h.y + h.d / 2, top + 1.1), '#6f4b26', 2.5)
+      line(ctx, p(h.x + 0.1, h.y + h.d / 2, top + 1.0), p(x2 - 0.1, h.y + h.d / 2, top + 1.0), '#8a5f30', 3)
+      const b = p(h.x + h.w / 2, h.y + h.d / 2, top + 0.45)
+      line(ctx, p(h.x + h.w / 2, h.y + h.d / 2, top + 1.0), b, '#c8a46a', 1)
+      ctx.fillStyle = '#6f4b26'
+      ctx.fillRect(b.x - 3, b.y - 2, 6, 5)
+    } else {
+      // The lift's hatch door on the front face, with its bell-pull.
+      const fy = y2
+      poly(
+        ctx,
+        [
+          p(h.x + 0.2, fy, h.z + 0.25),
+          p(x2 - 0.2, fy, h.z + 0.25),
+          p(x2 - 0.2, fy, top - 0.15),
+          p(h.x + 0.2, fy, top - 0.15),
+        ],
+        h.tray ? '#2a1a0e' : '#4a3018',
+        '#2e1d0d',
+      )
+      line(ctx, p(x2 - 0.1, h.y + 0.1, top), p(x2 - 0.1, h.y + 0.1, top + 0.6), '#c8a46a', 1)
+    }
+    if (h.tray) {
+      const pulse = 0.5 + Math.sin(g.time * 4) * 0.3
+      ctx.globalAlpha = pulse
+      this.drawItem(h.tray, h.x + h.w / 2, h.y + h.d / 2, top + 0.25, true)
+      ctx.globalAlpha = 1
+    }
+  }
+
   drawParticles(room) {
     const { ctx, p } = this
     for (const q of this.game.particles) {
@@ -595,16 +688,17 @@ export class Renderer {
     }
 
     const elias = g.elias
+    const flicker = Math.sin(g.time * 9) * 2 + Math.sin(g.time * 23) * 1.2
     if (elias.room === room.id && !elias.dead) {
       const s = p(elias.cx, elias.cy, elias.z + 1.1)
-      const flicker = Math.sin(g.time * 9) * 2 + Math.sin(g.time * 23) * 1.2
       hole(s.x, s.y, 30, 105 + flicker)
-    } else {
-      for (const c of g.chars) {
-        if (c.room !== room.id) continue
-        const s = p(c.cx, c.cy, c.z + 0.9)
-        hole(s.x, s.y, 4, 26)
-      }
+    }
+    for (const c of g.chars) {
+      if (c.room !== room.id || c === elias) continue
+      const s = p(c.cx, c.cy, c.z + 0.9)
+      // Samir's own lamp, once Elias has sent him one; otherwise only what's right under his nose.
+      if (c.lamp) hole(s.x, s.y, 20, 82 + flicker * 0.7)
+      else if (!(elias.room === room.id && !elias.dead)) hole(s.x, s.y, 4, 26)
     }
     d.globalCompositeOperation = 'source-over'
     ctx.drawImage(dc, 0, 0, VIEW_W, VIEW_H)
@@ -617,6 +711,40 @@ export class Renderer {
       ctx.fillStyle = warm
       ctx.fillRect(s.x - 90, s.y - 90, 180, 180)
     }
+  }
+}
+
+export function drawItemIcon(ctx, item, x, y) {
+  ctx.lineWidth = 1
+  if (item.kind === 'key') {
+    ctx.strokeStyle = '#e8c15a'
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.arc(x - 3, y, 3, 0, Math.PI * 2)
+    ctx.moveTo(x, y)
+    ctx.lineTo(x + 7, y)
+    ctx.moveTo(x + 5, y)
+    ctx.lineTo(x + 5, y + 3)
+    ctx.moveTo(x + 7, y)
+    ctx.lineTo(x + 7, y + 3)
+    ctx.stroke()
+  } else if (item.kind === 'lamp') {
+    ctx.fillStyle = '#ffcf6a'
+    ctx.beginPath()
+    ctx.arc(x, y - 2, 3, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = '#8a5f30'
+    ctx.fillRect(x - 4, y + 1, 8, 3)
+    ctx.strokeStyle = '#3a2a18'
+    ctx.strokeRect(x - 4, y - 6, 8, 7)
+  } else {
+    // A sheet of paper: a rubbing (charcoal), or anything else written.
+    ctx.fillStyle = '#efe6d0'
+    ctx.fillRect(x - 5, y - 6, 10, 12)
+    ctx.strokeStyle = '#7a6a52'
+    ctx.strokeRect(x - 5, y - 6, 10, 12)
+    ctx.fillStyle = item.kind === 'rubbing' ? '#2a2420' : '#6b5436'
+    for (let k = 0; k < 4; k++) ctx.fillRect(x - 3, y - 4 + k * 2.6, 6, 1.2)
   }
 }
 
