@@ -1,13 +1,15 @@
 // Static reachability check for every room: can Samir and Elias get from each door to the
 // other doors and to the evidence, given what each of them can climb and jump?
 // Assumes puzzles are solved (hidden geometry revealed, ropes tied, gates open, rafts risen).
-import { ROOMS, START, JER_START } from '../src/rooms.js'
+import { ROOMS, START, JER_START, DS_START } from '../src/rooms.js'
 
-// Where play starts: Jerusalem (Chapter 1), each man on his own, and Mount Nebo (Chapter 4),
+// Where play starts: Jerusalem (Chapter 1) and the Dead Sea (Chapter 2), each man on his own, and Mount Nebo (Chapter 4),
 // where both arrive together once Chapter 1 is done.
 const STARTS = [
   { room: JER_START.samir.room, who: ['samir'], at: JER_START },
   { room: JER_START.elias.room, who: ['elias'], at: JER_START },
+  { room: DS_START.samir.room, who: ['samir'], at: DS_START },
+  { room: DS_START.elias.room, who: ['elias'], at: DS_START },
   { room: START.samir.room, who: ['samir', 'elias'], at: START },
 ]
 const startsIn = (room) => STARTS.filter((st) => st.room === room.id)
@@ -36,13 +38,18 @@ function heights(room, who) {
       for (const o of room.objects) {
         const absent = (o.absent && !shown.has(o.group)) || (o.group && hidden.has(o.group))
         if (absent) continue
-        const solid = ['block', 'pushable', 'stele', 'wheel', 'plate', 'ghost', 'fragile', 'trap'].includes(o.type)
+        const solid = ['block', 'pushable', 'stele', 'wheel', 'plate', 'ghost', 'fragile', 'trap', 'hatch'].includes(
+          o.type,
+        )
         if (!solid) continue
         if (o.type === 'trap') continue
         if (o.type === 'fragile' && ABIL[who].heavy) continue
         const w = o.w ?? 1
         const d = o.d ?? 1
-        if (x + 0.5 < o.x || x + 0.5 > o.x + w || y + 0.5 < o.y || y + 0.5 > o.y + d) continue
+        // A crate the puzzle wants pushed somewhere is checked where it ends up (verifyAt).
+        const ox = o.verifyAt ? o.verifyAt[0] : o.x
+        const oy = o.verifyAt ? o.verifyAt[1] : o.y
+        if (x + 0.5 < ox || x + 0.5 > ox + w || y + 0.5 < oy || y + 0.5 > oy + d) continue
         let z = (o.z || 0) + (o.h ?? 1)
         if (o.floats && room.verifyWater) z = room.verifyWater - 0.2 + (o.h ?? 0.5)
         top = Math.max(top, z)

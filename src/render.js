@@ -599,15 +599,57 @@ export class Renderer {
   drawHatch(h) {
     const { ctx, p } = this
     const g = this.game
+    const x2 = h.x + h.w
+    const y2 = h.y + h.d
+    const top = h.z + h.h
+    if (h.style === 'messenger') {
+      // Yusuf, the boy who runs notes between the two men: sitting on a rock, waiting.
+      const c = p(h.x + h.w / 2, h.y + h.d / 2, h.z)
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'
+      ctx.beginPath()
+      ctx.ellipse(c.x, c.y, 9, 4, 0, 0, Math.PI * 2)
+      ctx.fill()
+      const bob = Math.sin(g.time * 2.2 + h.x) * 0.6
+      ctx.fillStyle = '#e8dcc0'
+      ctx.fillRect(c.x - 5, c.y - 18 + bob, 10, 14)
+      ctx.fillStyle = '#7a4a2a'
+      ctx.fillRect(c.x - 5, c.y - 7 + bob, 10, 3)
+      ctx.fillStyle = '#b07a4e'
+      ctx.beginPath()
+      ctx.arc(c.x, c.y - 22 + bob, 4.2, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = '#c9b48f'
+      ctx.fillRect(c.x - 4.5, c.y - 27 + bob, 9, 3)
+      ctx.fillStyle = '#5a3a22'
+      ctx.fillRect(c.x - 4, c.y - 4, 3, 4)
+      ctx.fillRect(c.x + 1, c.y - 4, 3, 4)
+      if (h.tray) {
+        ctx.globalAlpha = 0.5 + Math.sin(g.time * 4) * 0.3
+        this.drawItem(h.tray, h.x + h.w / 2, h.y + h.d / 2, h.z + 1.4, true)
+        ctx.globalAlpha = 1
+      }
+      return
+    }
     const mat = {
       lift: MATERIALS.crate,
+      basket: MATERIALS.crate,
       grille: MATERIALS.iron,
       well: MATERIALS[this.pal.stone] || MATERIALS.stone,
     }[h.style]
     this.drawBox(h, mat || MATERIALS.stone, 1)
-    const x2 = h.x + h.w
-    const y2 = h.y + h.d
-    const top = h.z + h.h
+    if (h.style === 'basket') {
+      // The monks' basket, on a rope that runs up the cliff out of sight.
+      const c = p(h.x + h.w / 2, h.y + h.d / 2, top)
+      ctx.fillStyle = '#2a1a0e'
+      ctx.beginPath()
+      ctx.ellipse(c.x, c.y, 11, 5.5, 0, 0, Math.PI * 2)
+      ctx.fill()
+      for (const dx of [-0.35, 0.35]) {
+        const a = p(h.x + h.w / 2 + dx, h.y + h.d / 2, top)
+        line(ctx, a, p(h.x + h.w / 2, h.y + h.d / 2, top + 0.9), '#c8a46a', 1)
+      }
+      line(ctx, p(h.x + h.w / 2, h.y + h.d / 2, top + 0.9), p(h.x + h.w / 2, h.y + h.d / 2, top + 9), '#c8a46a', 1.2)
+    }
     if (h.style === 'grille') {
       for (let u = 0.15; u < 1; u += 0.17) {
         line(ctx, p(h.x + u * h.w, h.y + 0.08, top), p(h.x + u * h.w, y2 - 0.08, top), '#1c1a18', 1.5)

@@ -20,6 +20,8 @@ export class Room {
     this.unmappable = !!def.unmappable
     this.ending = !!def.ending
     this.chapterEnd = def.chapterEnd || null
+    this.endWho = def.endWho || null
+    this.endFlag = def.endFlag || null
     this.autoMap = !!def.autoMap
     this.only = def.only || null
     this.onEnter = def.onEnter || null

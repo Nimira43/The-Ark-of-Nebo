@@ -3,6 +3,39 @@
 // anywhere on the mountain; otherwise the insight is a flag that an inscription `requires`.
 
 export const DEDUCTIONS = [
+  // Chapter 2: The Dead Sea
+  {
+    id: 'insight-sword',
+    a: 'ds-icon',
+    b: 'ds-sword',
+    title: "The golden sword is the guardians' mark",
+    text: "Theodoros's icon shows Jeremiah giving Judas Maccabeus a golden sword, its hilt marked with a blade over a crescent. Samir found the same mark carved and gilded at a Nabataean shrine on the shore. Whoever guarded the hiding place used Jeremiah's sword as their sign.",
+    say: "The same mark! A sword over a crescent, on Theodoros's icon and on a Nabataean shrine. It's the sign of the guardians: whoever kept Jeremiah's secret signed their work with his golden sword.",
+  },
+  {
+    id: 'insight-list',
+    a: 'ds-gatestone',
+    b: 'ds-ev7',
+    title: "Crane's list is wrong about this spring",
+    text: "Crane picked the spring from the Treatise of the Vessels, a list first printed in 1648. But the blocked gate he dug at was built in Justinian's day, a thousand years after Jeremiah, for the monks' water. It was never a hiding place. The bronze-tablet theory fails.",
+    say: "Justinian's water-gate! Crane has been digging up a Byzantine plumbing job. His list can't be right about this spring. Yusuf, run and tell Samir he can leave that trench.",
+  },
+  {
+    id: 'insight-traditions',
+    a: 'ds-onomasticon',
+    b: 'ds-maccabees',
+    title: 'The Jews and the Christians both point to Nebo',
+    text: '2 Maccabees, Jewish scripture in Greek, says Jeremiah took the Ark to the mountain where Moses went up. Eusebius, a Christian bishop, says that mountain, Nebo, was still pointed out six miles west of Heshbon. Two traditions, one mountain.',
+    say: "Maccabees says the mountain of Moses; Eusebius says it's Nebo, and people could still show you where. Two traditions agree. If only there were a third...",
+  },
+  {
+    id: 'insight-nebo',
+    a: 'insight-traditions',
+    b: 'ds-nbw',
+    title: 'Three traditions point to Mount Nebo',
+    text: "The Jews' Maccabees, the Christians' Eusebius, and now the Nabataeans' altar, cut with NBW and facing straight across the sea. Three peoples who never read each other's books, all pointing at one mountain. Ashdown went to Nebo. So must we.",
+    say: 'NBW: Nebo, on a Nabataean altar facing across the sea! Jewish, Christian and Nabataean, three traditions, one mountain. It has to be Nebo. Samir, where are you?',
+  },
   // Chapter 1: Jerusalem
   {
     id: 'insight-woodshed',

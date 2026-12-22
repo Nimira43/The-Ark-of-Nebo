@@ -2,7 +2,7 @@ import { VIEW_W, VIEW_H, DEATH_Z, EPS } from './config.js'
 import { Input } from './input.js'
 import { Room, OPPOSITE } from './room.js'
 import { Character } from './character.js'
-import { ROOMS, START, INTRO, DEDUCTIONS, JER_START, JER_INTRO, CHAPTER_CARDS } from './rooms.js'
+import { ROOMS, DEDUCTIONS, JER_START, CHAPTER_CARDS, CHAPTERS } from './rooms.js'
 import { moveAxis, applyGravity, hitsAt, overlaps, overlapsXY, liftObject } from './physics.js'
 import { saveGame, loadGame, hasSave, clearSave } from './save.js'
 import { Renderer } from './render.js'
@@ -163,14 +163,21 @@ export class Game {
           this.checkSeals()
           this.startFlood(this.room(this.viewChar.room))
           this.musicForRoom()
-          const here = this.room(this.samir.room)
-          if (here.chapterEnd && this.elias.room === here.id) this.endChapter(here.chapterEnd)
-        } else {
-          this.showCard(CHAPTER_CARDS[1], () => {
-            for (const [s, t] of JER_INTRO) this.say(s, t)
-            this.musicForRoom()
-          })
-        }
+          this.checkChapterEnd()
+        } else this.startChapter(1)
+        return
+      }
+      // Chapter select: start a fresh game at the beginning of a chapter.
+      const pick = [
+        ['Digit1', 1],
+        ['Digit2', 2],
+        ['Digit4', 4],
+      ].find(([k]) => inp.wasPressed(k))
+      if (pick) {
+        clearSave()
+        this.hasSave = false
+        this.mode = 'play'
+        this.startChapter(pick[1])
       }
       return
     }
@@ -504,7 +511,7 @@ export class Game {
         else this.say(who, text)
       }
     }
-    if (to.chapterEnd && this.chars.every((o) => o.room === to.id)) this.endChapter(to.chapterEnd)
+    this.checkChapterEnd()
     if (c.kind === 'samir' && !to.surveyed) {
       const visited = [...this.rooms.values()].filter((r) => r.visited).length
       if (visited >= 3)
@@ -913,6 +920,7 @@ export class Game {
     }
     this.checkSeals(true)
     saveGame(this)
+    this.checkChapterEnd()
   }
 
   // ---------------------------------------------------------------- sealed doors, events, ending
@@ -980,32 +988,58 @@ export class Game {
     this.audio.setWing('title', false)
   }
 
+  // A chapter ends in a room marked chapterEnd: when both men are in it (or only `endWho`),
+  // and, if it has one, once its `endFlag` is set.
+  checkChapterEnd() {
+    if (this.mode !== 'play') return
+    for (const c of this.chars) {
+      const r = this.room(c.room)
+      if (!r || !r.chapterEnd) continue
+      const who = r.endWho ? [r.endWho === 'samir' ? this.samir : this.elias] : this.chars
+      if (!who.every((o) => o.room === r.id)) continue
+      if (r.endFlag && !this.flags.has(r.endFlag)) continue
+      this.endChapter(r.chapterEnd)
+      return
+    }
+  }
+
   // The end of a chapter: a card, then both men move on to where the next chapter begins.
   endChapter(id) {
     if (this.flags.has(`done-${id}`) || this.mode === 'card') return
     const card = CHAPTER_CARDS[id]
     this.showCard(card, () => {
       this.flags.add(`done-${id}`)
-      if (card.next !== 4) return
-      this.chapter = 4
-      const at = [START.samir, START.elias]
-      this.chars.forEach((c, i) => {
-        Object.assign(c, { room: at[i].room, x: at[i].x, y: at[i].y, z: at[i].z, vz: 0, climbing: null })
-        c.riding = false
-        c.setEntry()
-      })
-      this.combined = false
-      this.active = 0
-      const road = this.room(START.samir.room)
-      road.visited = true
-      road.takeSnapshot()
-      this.showCard(CHAPTER_CARDS[4], () => {
-        for (const [s, t] of INTRO) this.say(s, t)
-        this.musicForRoom()
-        saveGame(this)
-      })
+      if (card.next) this.startChapter(card.next)
     })
     saveGame(this)
+  }
+
+  // Put both men where a chapter begins, show its card, then its opening lines.
+  startChapter(n) {
+    const ch = CHAPTERS[n]
+    this.chapter = n
+    const at = [ch.start.samir, ch.start.elias]
+    this.chars.forEach((c, i) => {
+      Object.assign(c, { room: at[i].room, x: at[i].x, y: at[i].y, z: at[i].z, vz: 0, climbing: null })
+      c.riding = false
+      c.carrying = null
+      c.dead = false
+      c.setEntry()
+      const r = this.room(c.room)
+      r.visited = true
+      if (r.autoMap) r.surveyed = true
+      r.takeSnapshot()
+    })
+    // Samir keeps the lamp Elias sent him in Jerusalem, until the flash flood takes it.
+    this.samir.lamp = n === 2 ? true : n === 4 ? false : this.samir.lamp
+    this.combined = false
+    this.active = ch.active
+    this.showCard(ch.card, () => {
+      for (const [s, t] of ch.intro) this.say(s, t)
+      this.musicForRoom()
+      this.startFlood(this.room(this.viewChar.room))
+      saveGame(this)
+    })
   }
 
   // ---------------------------------------------------------------- carrying and exchanging
@@ -1067,11 +1101,37 @@ export class Game {
   // E at a book lift, grille or well: send what you carry to its twin, or take what's waiting.
   useHatch(c, room, h) {
     const twin = this.findObject(h.pair)
-    const how = { lift: 'the book lift', grille: 'the grille', well: 'the well bucket' }[h.style] || 'the hatch'
+    const how =
+      {
+        lift: 'the book lift',
+        grille: 'the grille',
+        well: 'the well bucket',
+        basket: 'the cliff basket',
+        messenger: 'Yusuf',
+      }[h.style] || 'the hatch'
+    const other = c.kind === 'samir' ? this.elias : this.samir
+    // Things that don't need hands (Samir's lamp, a rubbing for Elias) can always be taken.
+    const handsFree = (it) =>
+      (it.kind === 'lamp' && c.kind === 'samir') || (it.kind === 'rubbing' && c.kind === 'elias')
+    if (h.tray && (!c.carrying || handsFree(h.tray))) {
+      const item = h.tray
+      if (item.kind === 'rubbing' && c.kind === 'samir') {
+        this.say('Samir', 'My own rubbing, back again. It needs to go up to the Doctor.')
+        return
+      }
+      h.tray = null
+      if (!this.pickUp(c, room, item)) h.tray = item
+      return
+    }
     if (c.carrying) {
       if (!twin) return
       if (twin.tray) {
-        this.say(c.short, `There's something still waiting at the other end of ${how}.`)
+        this.say(
+          c.short,
+          h.style === 'messenger'
+            ? `Yusuf is still waiting to hand ${other.short} the last thing.`
+            : `There's something still waiting at the other end of ${how}.`,
+        )
         return
       }
       if (h.tray) {
@@ -1081,20 +1141,14 @@ export class Game {
       twin.tray = c.carrying
       c.carrying = null
       this.audio.rope()
-      const other = c.kind === 'samir' ? this.elias : this.samir
       this.say(c.short, h.sendLine || `Into ${how} it goes.`)
-      this.tip(`sent-${c.kind}`, `Switch to ${other.short} (Tab) and press E at ${how} to take it out.`)
+      this.tip(
+        `sent-${c.kind}`,
+        h.style === 'messenger'
+          ? `Switch to ${other.short} (Tab) and press E by Yusuf to take it.`
+          : `Switch to ${other.short} (Tab) and press E at ${how} to take it out.`,
+      )
       saveGame(this)
-      return
-    }
-    if (h.tray) {
-      const item = h.tray
-      if (item.kind === 'rubbing' && c.kind === 'samir') {
-        this.say('Samir', 'My own rubbing, back again. It needs to go up to the Doctor.')
-        return
-      }
-      h.tray = null
-      if (!this.pickUp(c, room, item)) h.tray = item
       return
     }
     this.say(c.short, h.emptyLine || `${how[0].toUpperCase()}${how.slice(1)} is empty.`)

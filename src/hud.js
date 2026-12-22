@@ -13,8 +13,11 @@ export const WINGS = {
   sanctuary: 'The Hidden Sanctuary',
   'jer-above': 'Elias, above ground',
   'jer-below': 'Samir, below ground',
+  'ds-above': 'Elias, the cliff monastery',
+  'ds-below': 'Samir, the shore and the wadis',
 }
-const regionOf = (wing) => (wing.startsWith('jer') ? 'Jerusalem' : 'Mount Nebo')
+const regionOf = (wing) =>
+  wing.startsWith('jer') ? 'Jerusalem' : wing.startsWith('ds') ? 'The Dead Sea' : 'Mount Nebo'
 const SERIF = 'Georgia, "Times New Roman", serif'
 
 export function wrapText(ctx, text, maxW) {
@@ -67,10 +70,9 @@ export function drawHud(ctx, g) {
     ctx.font = `10px ${SERIF}`
     ctx.fillStyle = '#c9b48f'
     if (c.carrying) {
-      drawItemIcon(ctx, c.carrying, x + 136, y0 + 18)
+      drawItemIcon(ctx, c.carrying, x + 138, y0 + 14)
       ctx.fillStyle = '#e8d29a'
-      const label =
-        c.carrying.kind === 'rubbing' ? 'carrying a rubbing' : `carrying the ${c.carrying.name.toLowerCase()}`
+      const label = c.carrying.kind === 'rubbing' ? 'carrying a rubbing' : `carrying: ${c.carrying.name.toLowerCase()}`
       ctx.fillText(label, x + 40, y0 + 36)
     } else ctx.fillText(c.skills + (c.lamp ? ' · lamp' : ''), x + 40, y0 + 36)
     ctx.fillStyle = '#8f7a5c'
@@ -132,7 +134,7 @@ export function drawTitle(ctx, g) {
   if (!mosaic) mosaic = makeMosaic()
   ctx.drawImage(mosaic, 0, 0)
   ctx.fillStyle = 'rgba(10,6,3,0.55)'
-  ctx.fillRect(60, 90, VIEW_W - 120, 210)
+  ctx.fillRect(60, 90, VIEW_W - 120, 230)
   ctx.textAlign = 'center'
   ctx.fillStyle = GOLD
   ctx.font = `bold 40px ${SERIF}`
@@ -142,7 +144,7 @@ export function drawTitle(ctx, g) {
   ctx.fillText('A mystery hidden for 2,500 years', VIEW_W / 2, 190)
   ctx.font = `12px ${SERIF}`
   ctx.fillStyle = '#c9b48f'
-  ctx.fillText('Jerusalem and Mount Nebo · 1888', VIEW_W / 2, 225)
+  ctx.fillText('Jerusalem, the Dead Sea and Mount Nebo · 1888', VIEW_W / 2, 225)
   if (Math.floor(g.time * 2) % 2 === 0) {
     ctx.fillStyle = GOLD
     ctx.font = `bold 14px ${SERIF}`
@@ -153,6 +155,9 @@ export function drawTitle(ctx, g) {
     ctx.font = `11px ${SERIF}`
     ctx.fillText('or N for a new game', VIEW_W / 2, 282)
   }
+  ctx.font = `italic 11px ${SERIF}`
+  ctx.fillStyle = '#b8a27c'
+  ctx.fillText('Chapter select: 1 Jerusalem · 2 The Dead Sea · 4 Mount Nebo', VIEW_W / 2, 306)
   ctx.textAlign = 'left'
 }
 
@@ -255,6 +260,10 @@ const MAP_TONES = {
   jerusalem: ['#e3d6b8', '#d4c5a4', '#ecdfc6', '#c9b994'],
   office: ['#9a6a42', '#86593a', '#c9bd9c', '#a8744a'],
   cistern: ['#6c6258', '#7f6a5a', '#5a524a', '#8a7462'],
+  monastery: ['#d9b98a', '#c9a676', '#e4c99c', '#b8945f'],
+  deadsea: ['#e9e4d6', '#7fc4c0', '#d8d0bc', '#5fb0ae'],
+  wadi: ['#c98a56', '#b5764a', '#d89c66', '#a06438'],
+  nabataean: ['#c97a6a', '#b4685a', '#d88e7c', '#a05a4c'],
 }
 
 function rows_(rooms) {
@@ -287,7 +296,9 @@ export function drawMap(ctx, g) {
   ctx.fillText(
     vw === 'jer-above'
       ? "Elias's rooms are drawn from the Ordnance Survey of Jerusalem. M or Esc to close."
-      : 'Surveyed rooms are laid in mosaic. Samir surveys with E. M or Esc to close.',
+      : vw === 'ds-above'
+        ? "Elias's rooms are drawn from Brother Theodoros's plan. M or Esc to close."
+        : 'Surveyed rooms are laid in mosaic. Samir surveys with E. M or Esc to close.',
     x0 + 16,
     y0 + 40,
   )

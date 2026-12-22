@@ -700,11 +700,32 @@ export const CHAPTER_CARDS = {
     kicker: 'Chapter 1 complete',
     title: 'The Journey of Jeremiah',
     sub: 'Jerusalem',
-    next: 4,
+    next: 2,
     lines: [
       'Across the black water of the Great Cistern, Elias saw a lamp, and under it Samir, waving both arms.',
       'Neither could reach the other. But both had the same name on their lips: Jeremiah. And a cliff monastery, somewhere east, on the road to the Dead Sea.',
       "Crane's men were already on that road.",
+    ],
+  },
+  2: {
+    kicker: 'Chapter 2',
+    title: 'The Dead Sea',
+    sub: 'Open Investigation · Spring 1888',
+    lines: [
+      'Elias went to the cliff monastery in the catalogue, to ask after book No. 212.',
+      "Samir took the low road along the shore, where Crane's men had been seen digging at a spring.",
+      'Yusuf, a boy from the camp, would carry word between them.',
+    ],
+  },
+  end2: {
+    kicker: 'Chapter 2 complete',
+    title: 'Three Roads to Nebo',
+    sub: 'The Dead Sea',
+    next: 4,
+    lines: [
+      "The flood took Samir's camp, Crane's trench and very nearly Samir.",
+      "From the high ledge he sent Yusuf running with one line for Elias: 'Meet me at Madaba.'",
+      'Jewish, Christian and Nabataean: three traditions that had never heard of each other, and all three pointed at one mountain.',
     ],
   },
   4: {
@@ -712,7 +733,7 @@ export const CHAPTER_CARDS = {
     title: 'Mount Nebo',
     sub: 'Weeks later',
     lines: [
-      'Chapters 2 and 3, the Dead Sea and the Madaba plateau, are still to be written.',
+      'Chapter 3, the Madaba plateau, where Elias and Samir meet again, is still to be written.',
       'The Journey of Jeremiah has led them to a mountain in Moab, and to the camp Ashdown left behind.',
     ],
   },

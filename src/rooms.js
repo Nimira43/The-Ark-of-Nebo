@@ -11,8 +11,9 @@ import { MUKHAYYAT } from './rooms/mukhayyat.js'
 import { PISGAH } from './rooms/pisgah.js'
 import { MUSA } from './rooms/musa.js'
 import { SANCTUARY } from './rooms/sanctuary.js'
-import { JERUSALEM } from './rooms/jerusalem.js'
-export { JER_START, JER_INTRO, CHAPTER_CARDS } from './rooms/jerusalem.js'
+import { JERUSALEM, JER_START, JER_INTRO, CHAPTER_CARDS } from './rooms/jerusalem.js'
+import { DEADSEA, DS_START, DS_INTRO } from './rooms/deadsea.js'
+export { JER_START, JER_INTRO, CHAPTER_CARDS, DS_START }
 export { DEDUCTIONS } from './rooms/deductions.js'
 
 const blk = (x, y, z, w, d, h, extra = {}) => ({ type: 'block', x, y, z, w, d, h, ...extra })
@@ -582,6 +583,22 @@ const BASE = [
 const BASE_WING = { road: 'hub', camp: 'hub', lintel: 'hub' }
 for (const r of BASE) r.wing = BASE_WING[r.id] || 'musa'
 
-export const ROOMS = [...JERUSALEM, ...BASE, ...HUB, ...SIYAGHA, ...MUKHAYYAT, ...PISGAH, ...MUSA, ...SANCTUARY].map(
-  expand,
-)
+export const ROOMS = [
+  ...JERUSALEM,
+  ...DEADSEA,
+  ...BASE,
+  ...HUB,
+  ...SIYAGHA,
+  ...MUKHAYYAT,
+  ...PISGAH,
+  ...MUSA,
+  ...SANCTUARY,
+].map(expand)
+
+// Where each chapter begins, who you control first, and the opening lines.
+// Chapter 3 (the Madaba plateau) is still to come: Chapter 2 leads straight to Chapter 4.
+export const CHAPTERS = {
+  1: { start: JER_START, intro: JER_INTRO, card: CHAPTER_CARDS[1], active: 1 },
+  2: { start: DS_START, intro: DS_INTRO, card: CHAPTER_CARDS[2], active: 1 },
+  4: { start: START, intro: INTRO, card: CHAPTER_CARDS[4], active: 0 },
+}
