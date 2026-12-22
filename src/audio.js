@@ -24,6 +24,9 @@ const WINGS = {
   'jer-below': { root: 47, beat: 0.8, density: 0.22, drum: 0, pad: 0.3, ripple: true },
   'ds-above': { root: 50, beat: 0.9, density: 0.28, drum: 0, pad: 0.55 },
   'ds-below': { root: 45, beat: 0.45, density: 0.36, drum: 0.28, pad: 0.25 },
+  'mad-elias': { root: 52, beat: 0.6, density: 0.34, drum: 0.12, pad: 0.45 },
+  'mad-samir': { root: 47, beat: 0.5, density: 0.38, drum: 0.24, pad: 0.3 },
+  reunion: { root: 50, beat: 0.55, density: 0.5, drum: 0.2, pad: 0.5, voice: 'both' },
   ending: { root: 50, beat: 0.9, density: 0.25, drum: 0, pad: 0.8, voice: 'both' },
 }
 

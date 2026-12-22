@@ -5,7 +5,17 @@ import { isFloorLevel } from './entities.js'
 import { PALETTES, MATERIALS } from './palette.js'
 import { drawCharacter, drawPatrol } from './sprites.js'
 import { groundBelow } from './physics.js'
-import { drawHud, drawMessage, drawTitle, drawHelp, drawNotebook, drawMap, drawEnding, drawCard } from './hud.js'
+import {
+  drawHud,
+  drawMessage,
+  drawTitle,
+  drawHelp,
+  drawNotebook,
+  drawMap,
+  drawEnding,
+  drawCard,
+  drawPuzzle,
+} from './hud.js'
 
 function poly(ctx, pts, fill, stroke) {
   ctx.beginPath()
@@ -66,6 +76,7 @@ export class Renderer {
     if (g.mode === 'help') drawHelp(ctx)
     if (g.mode === 'notebook') drawNotebook(ctx, g)
     if (g.mode === 'map') drawMap(ctx, g)
+    if (g.mode === 'puzzle') drawPuzzle(ctx, g)
   }
 
   drawWorld(room) {
@@ -107,6 +118,10 @@ export class Renderer {
       else if (it.type === 'evidence') this.drawEvidence(it)
       else if (it.type === 'item') this.drawItem(it.item, it.x + it.w / 2, it.y + it.d / 2, it.z + 0.2, true)
       else if (it.type === 'hatch') this.drawHatch(it)
+      else if (it.type === 'tower') this.drawTower(it)
+      else if (it.type === 'dial') this.drawDial(it)
+      else if (it.type === 'panel') this.drawPanel(it)
+      else if (it.type === 'socket') this.drawSocket(it)
       else if (it.type === 'rope') this.drawRope(it)
       else if (it.type === 'gate') this.drawGate(it)
       else if (it.type === 'lever') this.drawLever(it)
@@ -579,6 +594,112 @@ export class Renderer {
     for (let k = 0; k < 3; k++) ctx.fillRect(s.x - 3, s.y - 2 + k * 2, 6, 0.8)
   }
 
+  // A watchtower's survey cairn: a stone pillar with a brass theodolite on a tripod.
+  drawTower(o) {
+    const { ctx, p } = this
+    this.drawBox(o, MATERIALS[this.pal.stone] || MATERIALS.stone, 1)
+    const top = o.z + o.h
+    const c = { x: o.x + o.w / 2, y: o.y + o.d / 2 }
+    for (const [dx, dy] of [
+      [-0.25, 0.15],
+      [0.25, 0.15],
+      [0, -0.25],
+    ]) {
+      line(ctx, p(c.x + dx, c.y + dy, top), p(c.x, c.y, top + 0.55), '#5a3a20', 1.5)
+    }
+    const h = p(c.x, c.y, top + 0.6)
+    ctx.fillStyle = o.used ? '#8a7a5a' : '#e8c15a'
+    ctx.fillRect(h.x - 5, h.y - 3, 10, 5)
+    ctx.fillStyle = '#3a2a18'
+    ctx.fillRect(h.x + 4, h.y - 2, 4, 2)
+  }
+
+  // A compass rose in the floor; its arrow shows which way the mosaic is turned.
+  drawDial(o) {
+    const { ctx, p } = this
+    const g = this.game
+    this.drawBox(o, MATERIALS.iron, 1)
+    const top = o.z + o.h
+    const cx = o.x + o.w / 2
+    const cy = o.y + o.d / 2
+    const c = p(cx, cy, top)
+    ctx.strokeStyle = '#e8c15a'
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    ctx.ellipse(c.x, c.y, o.w * 18, o.w * 9, 0, 0, Math.PI * 2)
+    ctx.stroke()
+    // The four directions in world space: north is -y, east +x.
+    const dirs = [
+      [0, -1],
+      [1, 0],
+      [0, 1],
+      [-1, 0],
+    ]
+    const [dx, dy] = dirs[o.state % 4]
+    const r = o.w * 0.42
+    const tip = p(cx + dx * r, cy + dy * r, top)
+    const tail = p(cx - dx * r * 0.6, cy - dy * r * 0.6, top)
+    line(ctx, tail, tip, o.solved ? '#ffe07a' : '#e8c15a', 3)
+    ctx.fillStyle = o.solved ? `rgba(255,224,122,${0.5 + Math.sin(g.time * 3) * 0.3})` : '#c9302c'
+    ctx.beginPath()
+    ctx.arc(tip.x, tip.y, 3.5, 0, Math.PI * 2)
+    ctx.fill()
+  }
+
+  // A damaged mosaic panel, flush with the floor: scrambled until Elias restores it.
+  drawPanel(o) {
+    const { ctx, p } = this
+    const art = o.art
+    const rows = art.length
+    const cols = art[0].length
+    const top = o.z + o.h
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const wrong = !o.solved && o.wrong.includes(`${x},${y}`)
+        const col = wrong ? SCRAMBLE[(x * 7 + y * 3) % SCRAMBLE.length] : TESSERA[art[y][x]] || '#d8c8a0'
+        const x0 = o.x + (x / cols) * o.w
+        const x1 = o.x + ((x + 1) / cols) * o.w
+        const y0 = o.y + (y / rows) * o.d
+        const y1 = o.y + ((y + 1) / rows) * o.d
+        poly(ctx, [p(x0, y0, top), p(x1, y0, top), p(x1, y1, top), p(x0, y1, top)], col)
+      }
+    }
+    ctx.strokeStyle = '#5a4428'
+    ctx.lineWidth = 1
+    const c = [p(o.x, o.y, top), p(o.x + o.w, o.y, top), p(o.x + o.w, o.y + o.d, top), p(o.x, o.y + o.d, top)]
+    ctx.beginPath()
+    c.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)))
+    ctx.closePath()
+    ctx.stroke()
+  }
+
+  // The gap in the mosaic where the Nebo piece was lifted.
+  drawSocket(o) {
+    const { ctx, p } = this
+    const g = this.game
+    const top = o.z + o.h
+    const cs = [p(o.x, o.y, top), p(o.x + o.w, o.y, top), p(o.x + o.w, o.y + o.d, top), p(o.x, o.y + o.d, top)]
+    if (!o.filled) {
+      poly(ctx, cs, '#2a2018', '#5a4428')
+      const c = p(o.x + o.w / 2, o.y + o.d / 2, top)
+      ctx.fillStyle = `rgba(232,193,90,${0.25 + Math.sin(g.time * 3) * 0.15})`
+      ctx.beginPath()
+      ctx.ellipse(c.x, c.y, 10, 5, 0, 0, Math.PI * 2)
+      ctx.fill()
+      return
+    }
+    for (let y = 0; y < 3; y++) {
+      for (let x = 0; x < 3; x++) {
+        const col = ['#3f8f9e', '#d8c8a0', '#c9a24a', '#7a8a4a', '#b05a3a'][(x + y * 2) % 5]
+        const x0 = o.x + (x / 3) * o.w
+        const x1 = o.x + ((x + 1) / 3) * o.w
+        const y0 = o.y + (y / 3) * o.d
+        const y1 = o.y + ((y + 1) / 3) * o.d
+        poly(ctx, [p(x0, y0, top), p(x1, y0, top), p(x1, y1, top), p(x0, y1, top)], col)
+      }
+    }
+  }
+
   // Small things that can be carried: keys, a lamp, a rubbing.
   drawItem(item, x, y, z, glow) {
     const g = this.game
@@ -756,8 +877,28 @@ export class Renderer {
   }
 }
 
+// Mosaic colours for the lion panel and the tile puzzle.
+export const TESSERA = {
+  '.': '#e2d4b0',
+  L: '#c98a3a',
+  d: '#6a3e1e',
+  e: '#1a120c',
+  g: '#6f8a4a',
+}
+export const SCRAMBLE = ['#3f6fae', '#b03a3a', '#3a9a6a', '#9a4ab0', '#e0e0e0', '#2a2a2a']
+
 export function drawItemIcon(ctx, item, x, y) {
   ctx.lineWidth = 1
+  if (item.kind === 'piece') {
+    // A piece of mosaic, lifted from its bed.
+    const cols = ['#3f8f9e', '#d8c8a0', '#c9a24a', '#7a8a4a']
+    for (let j = 0; j < 3; j++)
+      for (let i = 0; i < 3; i++) {
+        ctx.fillStyle = cols[(i + j * 2) % 4]
+        ctx.fillRect(x - 6 + i * 4, y - 6 + j * 4, 3.5, 3.5)
+      }
+    return
+  }
   if (item.kind === 'key') {
     ctx.strokeStyle = '#e8c15a'
     ctx.lineWidth = 2

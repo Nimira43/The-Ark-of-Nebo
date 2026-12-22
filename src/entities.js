@@ -65,6 +65,23 @@ export function makeObject(def) {
     case 'plaque':
       o.read = false
       break
+    case 'tower':
+      // A Roman watchtower's survey cairn: E from the top maps every room in `surveys`.
+      o.used ??= false
+      break
+    case 'dial':
+      // A compass rose set in the floor: E turns it a quarter. Right at `solution`.
+      o.state ??= 0
+      o.solved ??= false
+      break
+    case 'panel':
+      // A damaged mosaic panel: E (Elias) opens the tile puzzle.
+      o.solved ??= false
+      break
+    case 'socket':
+      // A gap in the mosaic that takes the piece of the right `accepts` kind.
+      o.filled ??= false
+      break
     case 'hatch':
       // A book lift, a grille or a well: paired with a twin elsewhere (`pair`). `tray` holds what was sent.
       o.tray ??= null
@@ -100,6 +117,10 @@ export function isSolid(o) {
     case 'plate':
     case 'lever':
     case 'hatch':
+    case 'tower':
+    case 'dial':
+    case 'panel':
+    case 'socket':
       return true
     case 'gate':
       return o.lift < 1.75

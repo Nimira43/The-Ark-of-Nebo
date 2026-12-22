@@ -178,6 +178,60 @@ PALETTES.nabataean = {
   stone: 'rose',
 }
 
+// The Madaba plateau: dry grass and Roman paving, the grey ruins of the town after the
+// earthquake of 746, and the mosaic floor itself.
+PALETTES.plateau = {
+  bg: '#12100a',
+  floorA: '#cdb878',
+  floorB: '#c2ac6c',
+  floorLine: '#9c8852',
+  wallN: '#b8a27a',
+  wallW: '#97835e',
+  wallTop: '#d2bd92',
+  wallLine: '#7e6c4c',
+  pit: '#0e0c08',
+  pitWallN: '#463c28',
+  pitWallW: '#36301e',
+  fragile: '#c9b480',
+  crack: '#6a5a3a',
+  ink: '#f0d890',
+  stone: 'stone',
+}
+PALETTES.madaba = {
+  bg: '#0f0e0d',
+  floorA: '#b0a28c',
+  floorB: '#a59782',
+  floorLine: '#827462',
+  wallN: '#9e917e',
+  wallW: '#807462',
+  wallTop: '#bcae98',
+  wallLine: '#6a5e4e',
+  pit: '#0c0a09',
+  pitWallN: '#3c352d',
+  pitWallW: '#2e2923',
+  fragile: '#b4a690',
+  crack: '#5a4e40',
+  ink: '#e8d290',
+  stone: 'limestone',
+}
+PALETTES.mosaic = {
+  bg: '#120e0a',
+  floorA: '#e0d0aa',
+  floorB: '#c98a5a',
+  floorLine: '#8a6a44',
+  wallN: '#b8a27a',
+  wallW: '#97835e',
+  wallTop: '#d2bd92',
+  wallLine: '#7e6c4c',
+  pit: '#0e0c08',
+  pitWallN: '#463c28',
+  pitWallW: '#36301e',
+  fragile: '#d8c8a0',
+  crack: '#6a5a3a',
+  ink: '#f0d890',
+  stone: 'limestone',
+}
+
 export const MATERIALS = {
   stone: { top: '#d3ab7c', left: '#ab8157', right: '#8e6845', edge: '#5e4128', lines: true },
   salt: { top: '#f2eee4', left: '#d6d0c0', right: '#bdb6a4', edge: '#7e7766', lines: true },

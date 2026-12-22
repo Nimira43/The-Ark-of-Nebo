@@ -13,6 +13,7 @@ export class Room {
     this.palette = def.palette || 'nebo'
     this.firstVisit = def.firstVisit || null
     this.visited = false
+    this.sighted = false // seen from a watchtower: on the map, though not yet visited
     this.map = def.map || [0, 0]
     this.surveyed = false
     this.exits = (def.exits || []).map((e) => ({ ...e, locked: e.locked || !!e.needs || !!e.key || !!e.flag }))
@@ -22,6 +23,7 @@ export class Room {
     this.chapterEnd = def.chapterEnd || null
     this.endWho = def.endWho || null
     this.endFlag = def.endFlag || null
+    this.music = def.music || null
     this.autoMap = !!def.autoMap
     this.only = def.only || null
     this.onEnter = def.onEnter || null

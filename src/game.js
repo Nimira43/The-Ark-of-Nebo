@@ -171,6 +171,7 @@ export class Game {
       const pick = [
         ['Digit1', 1],
         ['Digit2', 2],
+        ['Digit3', 3],
         ['Digit4', 4],
       ].find(([k]) => inp.wasPressed(k))
       if (pick) {
@@ -179,6 +180,11 @@ export class Game {
         this.mode = 'play'
         this.startChapter(pick[1])
       }
+      return
+    }
+
+    if (this.mode === 'puzzle') {
+      this.updatePuzzle(dt, inp)
       return
     }
 
@@ -623,7 +629,8 @@ export class Game {
     let best = null
     let bestD = 1.7
     for (const o of room.objects) {
-      if (!['stele', 'plaque', 'wheel', 'lever', 'rope', 'hatch'].includes(o.type)) continue
+      if (!['stele', 'plaque', 'wheel', 'lever', 'rope', 'hatch', 'tower', 'dial', 'panel', 'socket'].includes(o.type))
+        continue
       if (o.type === 'rope' && (o.tied || Math.abs(reader.z - (o.z + o.h)) > 0.35)) continue
       const d = Math.hypot(o.x + o.w / 2 - reader.cx, o.y + o.d / 2 - reader.cy)
       if (d < bestD) {
@@ -652,6 +659,10 @@ export class Game {
       this.useHatch(reader, room, best)
       return
     }
+    if (best.type === 'tower') return this.useTower(reader, room, best)
+    if (best.type === 'dial') return this.turnDial(reader, room, best)
+    if (best.type === 'panel') return this.openPanel(reader, room, best)
+    if (best.type === 'socket') return this.fillSocket(reader, room, best)
     this.read(reader, room, best)
   }
 
@@ -875,7 +886,7 @@ export class Game {
   musicForRoom() {
     const room = this.room(this.viewChar.room)
     this.audio.setVoice(this.combined ? 'elias' : this.activeChar.kind)
-    this.audio.setWing(room.wing, room.dark)
+    this.audio.setWing(room.music || room.wing, room.dark)
   }
 
   // ---------------------------------------------------------------- notebook deductions
@@ -1031,7 +1042,7 @@ export class Game {
       r.takeSnapshot()
     })
     // Samir keeps the lamp Elias sent him in Jerusalem, until the flash flood takes it.
-    this.samir.lamp = n === 2 ? true : n === 4 ? false : this.samir.lamp
+    this.samir.lamp = n === 2 ? true : n >= 3 ? false : this.samir.lamp
     this.combined = false
     this.active = ch.active
     this.showCard(ch.card, () => {
@@ -1152,6 +1163,145 @@ export class Game {
       return
     }
     this.say(c.short, h.emptyLine || `${how[0].toUpperCase()}${how.slice(1)} is empty.`)
+  }
+
+  // ---------------------------------------------------------------- Madaba: towers, the compass, the lion, the gap
+
+  // From a watchtower, a whole stretch of the plateau goes on the map at once.
+  useTower(c, room, o) {
+    if (o.used) {
+      this.say(c.short, 'Already taken my bearings from up here.')
+      return
+    }
+    if (c.z < o.z - 0.1) {
+      this.say(c.short, 'I need to be up on top of the tower to see anything.')
+      return
+    }
+    o.used = true
+    for (const id of o.surveys || []) {
+      const r = this.room(id)
+      if (!r) continue
+      r.sighted = true
+      r.surveyed = true
+    }
+    this.audio.survey()
+    this.say(c.short, o.useLine || 'The whole road laid out below. That goes on the map. (M)')
+    saveGame(this)
+  }
+
+  // A notebook entry for something worked out on the spot (a compass, a mosaic).
+  addClue(id, title, text) {
+    if (this.notebook.some((n) => n.id === id)) return
+    this.notebook.push({ id, kind: 'Clue', title, text })
+    this.audio.reveal()
+  }
+
+  turnDial(c, room, o) {
+    if (o.solved) {
+      this.say(c.short, o.doneLine || "It's right as it is.")
+      return
+    }
+    o.state = (o.state + 1) % 4
+    this.audio.wheel()
+    const lines = o.lines || []
+    if (o.state === o.solution) {
+      o.solved = true
+      if (o.sets) this.flags.add(o.sets)
+      if (o.reveals) for (const r of this.rooms.values()) this.reveal(r, o.reveals)
+      if (o.clue) this.addClue(o.id, o.clue[0], o.clue[1])
+      this.say(c.short, lines[o.state] || 'That fits!')
+      this.checkSeals(true)
+      saveGame(this)
+      return
+    }
+    this.say(c.short, lines[o.state] || 'Not like that.')
+  }
+
+  // The scrambled lion: pick out the tesserae that were put in later.
+  openPanel(c, room, o) {
+    if (!c.canRead || this.combined) {
+      this.say(c.short, c.canRead ? 'Get down first.' : 'Pretty tiles. The Doctor will make sense of them.')
+      return
+    }
+    if (o.solved) {
+      this.say('Elias', o.doneLine || 'Whole again.')
+      return
+    }
+    this.puzzle = { o, room, cx: 0, cy: 0, removed: new Set(), flash: null, t: 0 }
+    this.mode = 'puzzle'
+    this.audio.page()
+  }
+
+  updatePuzzle(dt, inp) {
+    const pz = this.puzzle
+    const art = pz.o.art
+    pz.t += dt
+    if (pz.flash) pz.flash.t -= dt
+    if (pz.flash && pz.flash.t <= 0) pz.flash = null
+    if (inp.wasPressed('Escape', 'KeyE')) {
+      this.mode = 'play'
+      this.puzzle = null
+      return
+    }
+    const mv = [
+      [['ArrowLeft', 'KeyA'], -1, 0],
+      [['ArrowRight', 'KeyD'], 1, 0],
+      [['ArrowUp', 'KeyW'], 0, -1],
+      [['ArrowDown', 'KeyS'], 0, 1],
+    ]
+    for (const [keys, dx, dy] of mv) {
+      if (inp.wasPressed(...keys)) {
+        pz.cx = (pz.cx + dx + art[0].length) % art[0].length
+        pz.cy = (pz.cy + dy + art.length) % art.length
+      }
+    }
+    if (inp.wasPressed('Enter', 'Space', 'NumpadEnter')) {
+      const key = `${pz.cx},${pz.cy}`
+      if (pz.removed.has(key)) return
+      if (pz.o.wrong.includes(key)) {
+        pz.removed.add(key)
+        this.audio.crumble()
+        pz.flash = { key, good: true, t: 0.35 }
+        if (pz.removed.size === pz.o.wrong.length) this.solvePanel(pz)
+      } else {
+        this.audio.nope()
+        pz.flash = { key, good: false, t: 0.5 }
+      }
+    }
+  }
+
+  solvePanel(pz) {
+    const o = pz.o
+    o.solved = true
+    if (o.sets) this.flags.add(o.sets)
+    if (o.reveals) for (const r of this.rooms.values()) this.reveal(r, o.reveals)
+    if (o.clue) this.addClue(o.id, o.clue[0], o.clue[1])
+    this.mode = 'play'
+    this.puzzle = null
+    this.say('Elias', o.solvedLine || 'There!')
+    this.checkSeals(true)
+    saveGame(this)
+  }
+
+  // Put the right piece back in the mosaic.
+  fillSocket(c, room, o) {
+    if (o.filled) {
+      this.say(c.short, o.doneLine || "It's back where it belongs.")
+      return
+    }
+    if (!c.carrying || c.carrying.kind !== o.accepts) {
+      this.say(c.short, o.emptyLine || 'Something is missing here.')
+      return
+    }
+    c.carrying = null
+    o.filled = true
+    if (o.sets) this.flags.add(o.sets)
+    if (o.reveals) for (const r of this.rooms.values()) this.reveal(r, o.reveals)
+    if (o.clue) this.addClue(o.id, o.clue[0], o.clue[1])
+    this.audio.sealOpen()
+    this.say(c.short, o.fillLine || 'It fits.')
+    this.checkSeals(true)
+    saveGame(this)
   }
 
   findObject(id) {

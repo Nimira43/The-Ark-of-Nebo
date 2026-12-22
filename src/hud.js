@@ -1,6 +1,6 @@
 import { VIEW_W, VIEW_H, HUD_H } from './config.js'
 import { drawCharacter } from './sprites.js'
-import { drawItemIcon } from './render.js'
+import { drawItemIcon, TESSERA, SCRAMBLE } from './render.js'
 
 const GOLD = '#e8c15a'
 
@@ -15,9 +15,17 @@ export const WINGS = {
   'jer-below': 'Samir, below ground',
   'ds-above': 'Elias, the cliff monastery',
   'ds-below': 'Samir, the shore and the wadis',
+  'mad-elias': "Elias's road to Madaba",
+  'mad-samir': "Samir's road to Madaba",
 }
 const regionOf = (wing) =>
-  wing.startsWith('jer') ? 'Jerusalem' : wing.startsWith('ds') ? 'The Dead Sea' : 'Mount Nebo'
+  wing.startsWith('jer')
+    ? 'Jerusalem'
+    : wing.startsWith('ds')
+      ? 'The Dead Sea'
+      : wing.startsWith('mad')
+        ? 'The Madaba Plateau'
+        : 'Mount Nebo'
 const SERIF = 'Georgia, "Times New Roman", serif'
 
 export function wrapText(ctx, text, maxW) {
@@ -144,7 +152,7 @@ export function drawTitle(ctx, g) {
   ctx.fillText('A mystery hidden for 2,500 years', VIEW_W / 2, 190)
   ctx.font = `12px ${SERIF}`
   ctx.fillStyle = '#c9b48f'
-  ctx.fillText('Jerusalem, the Dead Sea and Mount Nebo · 1888', VIEW_W / 2, 225)
+  ctx.fillText('Jerusalem · the Dead Sea · Madaba · Mount Nebo · 1888', VIEW_W / 2, 225)
   if (Math.floor(g.time * 2) % 2 === 0) {
     ctx.fillStyle = GOLD
     ctx.font = `bold 14px ${SERIF}`
@@ -157,7 +165,7 @@ export function drawTitle(ctx, g) {
   }
   ctx.font = `italic 11px ${SERIF}`
   ctx.fillStyle = '#b8a27c'
-  ctx.fillText('Chapter select: 1 Jerusalem · 2 The Dead Sea · 4 Mount Nebo', VIEW_W / 2, 306)
+  ctx.fillText('Chapter select: 1 Jerusalem · 2 The Dead Sea · 3 Madaba · 4 Mount Nebo', VIEW_W / 2, 306)
   ctx.textAlign = 'left'
 }
 
@@ -264,6 +272,9 @@ const MAP_TONES = {
   deadsea: ['#e9e4d6', '#7fc4c0', '#d8d0bc', '#5fb0ae'],
   wadi: ['#c98a56', '#b5764a', '#d89c66', '#a06438'],
   nabataean: ['#c97a6a', '#b4685a', '#d88e7c', '#a05a4c'],
+  plateau: ['#c9b06a', '#b89c58', '#d8c27c', '#9a8a5a'],
+  madaba: ['#a89a86', '#958774', '#bcae98', '#7f7262'],
+  mosaic: ['#3f8f9e', '#d8c8a0', '#c9a24a', '#7a8a4a', '#b05a3a'],
 }
 
 function rows_(rooms) {
@@ -298,7 +309,9 @@ export function drawMap(ctx, g) {
       ? "Elias's rooms are drawn from the Ordnance Survey of Jerusalem. M or Esc to close."
       : vw === 'ds-above'
         ? "Elias's rooms are drawn from Brother Theodoros's plan. M or Esc to close."
-        : 'Surveyed rooms are laid in mosaic. Samir surveys with E. M or Esc to close.',
+        : vw === 'mad-elias'
+          ? 'Climb a watchtower and press E on top to map the road. M or Esc to close.'
+          : 'Surveyed rooms are laid in mosaic. Samir surveys with E. M or Esc to close.',
     x0 + 16,
     y0 + 40,
   )
@@ -320,11 +333,12 @@ export function drawMap(ctx, g) {
   const centre = (r) => [ox + (r.map[0] - minX) * cw + 48, oy + (r.map[1] - minY) * ch + 21]
 
   // Passages between rooms you have seen
+  const seen = (r) => r.visited || r.sighted
   for (const r of rooms) {
-    if (!r.visited) continue
+    if (!seen(r)) continue
     for (const e of r.exits) {
       const t = g.room(e.to)
-      if (!t || !t.visited || e.locked || t.wing !== r.wing) continue
+      if (!t || !seen(t) || e.locked || t.wing !== r.wing) continue
       const [ax, ay] = centre(r)
       const [bx, by] = centre(t)
       const steps = Math.max(1, Math.floor(Math.hypot(bx - ax, by - ay) / 7))
@@ -336,7 +350,7 @@ export function drawMap(ctx, g) {
   }
 
   for (const r of rooms) {
-    if (!r.visited) continue
+    if (!seen(r)) continue
     const [cx, cy] = centre(r)
     const rx = cx - 48
     const ry = cy - 21
@@ -384,6 +398,61 @@ export function drawMap(ctx, g) {
     })
   }
   ctx.restore()
+}
+
+// The scrambled lion: a big view of the panel, a cursor, and the tesserae Elias has picked out.
+export function drawPuzzle(ctx, g) {
+  const pz = g.puzzle
+  if (!pz) return
+  const art = pz.o.art
+  const rows = art.length
+  const cols = art[0].length
+  const size = 22
+  const w = cols * size
+  const h = rows * size
+  const x0 = Math.round((VIEW_W - w) / 2)
+  const y0 = 92
+  const pw = Math.max(w + 60, 500)
+  panel(ctx, (VIEW_W - pw) / 2, 30, pw, h + 128, 'rgba(20,13,8,0.96)', GOLD)
+  ctx.textAlign = 'center'
+  ctx.fillStyle = GOLD
+  ctx.font = `bold 16px ${SERIF}`
+  ctx.fillText(pz.o.title || 'A damaged mosaic', VIEW_W / 2, 56)
+  ctx.font = `italic 11px ${SERIF}`
+  ctx.fillStyle = '#c9b48f'
+  ctx.fillText(
+    pz.o.hint || 'Find the tesserae that were put in later. Arrows to move, Enter to pick one out.',
+    VIEW_W / 2,
+    76,
+  )
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      const key = `${x},${y}`
+      const wrong = pz.o.wrong.includes(key) && !pz.removed.has(key)
+      ctx.fillStyle = wrong ? SCRAMBLE[(x * 7 + y * 3) % SCRAMBLE.length] : TESSERA[art[y][x]] || '#d8c8a0'
+      ctx.fillRect(x0 + x * size + 1, y0 + y * size + 1, size - 2, size - 2)
+      if (pz.flash && pz.flash.key === key) {
+        ctx.fillStyle = pz.flash.good ? 'rgba(255,230,140,0.6)' : 'rgba(200,40,40,0.55)'
+        ctx.fillRect(x0 + x * size + 1, y0 + y * size + 1, size - 2, size - 2)
+      }
+    }
+  }
+  const blink = Math.floor(pz.t * 4) % 2 === 0
+  ctx.strokeStyle = blink ? '#ffffff' : GOLD
+  ctx.lineWidth = 2
+  ctx.strokeRect(x0 + pz.cx * size, y0 + pz.cy * size, size, size)
+  ctx.font = `12px ${SERIF}`
+  ctx.fillStyle = '#efe4cc'
+  const left = pz.o.wrong.length - pz.removed.size
+  const msg =
+    pz.flash && !pz.flash.good
+      ? 'No, that one is original. Look again.'
+      : `${left} tessera${left === 1 ? '' : 'e'} out of place.`
+  ctx.fillText(msg, VIEW_W / 2, y0 + h + 26)
+  ctx.font = `italic 11px ${SERIF}`
+  ctx.fillStyle = '#8f7a5c'
+  ctx.fillText('E or Esc to step away', VIEW_W / 2, y0 + h + 44)
+  ctx.textAlign = 'left'
 }
 
 // A chapter card: the chapter, its place, and a few lines of story, over a dark mosaic.

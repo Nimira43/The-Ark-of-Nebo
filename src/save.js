@@ -19,6 +19,10 @@ const OBJECT_FIELDS = [
   'locked',
   'lift',
   'tray',
+  'used',
+  'state',
+  'solved',
+  'filled',
 ]
 const CHAR_FIELDS = ['room', 'x', 'y', 'z', 'faceLeft', 'faceBack', 'carrying', 'lamp']
 
@@ -59,6 +63,7 @@ export function saveGame(g) {
     rooms: [...g.rooms.values()].map((r) => ({
       id: r.id,
       visited: r.visited,
+      sighted: r.sighted,
       surveyed: r.surveyed,
       fired: r.fired,
       water: r.flood || r.drainT > 0 ? 0 : r.waterTarget,
@@ -96,6 +101,7 @@ export function loadGame(g) {
     const r = g.room(saved.id)
     if (!r) continue
     r.visited = saved.visited
+    r.sighted = !!saved.sighted
     r.surveyed = saved.surveyed
     r.fired = !!saved.fired
     r.water = saved.water

@@ -721,20 +721,40 @@ export const CHAPTER_CARDS = {
     kicker: 'Chapter 2 complete',
     title: 'Three Roads to Nebo',
     sub: 'The Dead Sea',
-    next: 4,
+    next: 3,
     lines: [
       "The flood took Samir's camp, Crane's trench and very nearly Samir.",
       "From the high ledge he sent Yusuf running with one line for Elias: 'Meet me at Madaba.'",
       'Jewish, Christian and Nabataean: three traditions that had never heard of each other, and all three pointed at one mountain.',
     ],
   },
+  3: {
+    kicker: 'Chapter 3',
+    title: 'The Madaba Plateau',
+    sub: 'Surveying the Land · Spring 1888',
+    lines: [
+      'Elias took the old Roman road across the plateau. Samir climbed out of the wadis with no lamp, no camp and one boot full of the Dead Sea.',
+      'They had agreed on Madaba: a ruined town on a hill, where a priest had written to Jerusalem about a floor full of pictures, and nobody had answered.',
+    ],
+  },
+  end3: {
+    kicker: 'Chapter 3 complete',
+    title: 'The Mosaic Floor',
+    sub: 'Madaba',
+    next: 4,
+    lines: [
+      'They met in the middle of the oldest map of the Holy Land, on a lion that had been looking at Nebo for thirteen hundred years.',
+      "'You look terrible, Samir.' 'And you look like a man who has read a floor, Doctor.'",
+      "From now on they would go together. Crane had gone ahead, and he had a day's start.",
+    ],
+  },
   4: {
     kicker: 'Chapter 4',
     title: 'Mount Nebo',
-    sub: 'Weeks later',
+    sub: 'Two days later',
     lines: [
-      'Chapter 3, the Madaba plateau, where Elias and Samir meet again, is still to be written.',
-      'The Journey of Jeremiah has led them to a mountain in Moab, and to the camp Ashdown left behind.',
+      'The mosaic put Nebo beside the place of Moses, with a little church on its top. The lion looked at it. Ashdown had gone there with the Journey of Jeremiah.',
+      "Together again, Elias and Samir climbed the Pilgrims' Road to the camp Ashdown left behind.",
     ],
   },
 }

@@ -1,7 +1,7 @@
 # The Ark of Nebo
 
 An isometric exploration and puzzle adventure in the spirit of *Head Over Heels*.
-Jerusalem, the Dead Sea and Mount Nebo, 1888. Vanilla JavaScript, Canvas 2D and Vite. No engine, no dependencies at runtime.
+Jerusalem, the Dead Sea, Madaba and Mount Nebo, 1888. Vanilla JavaScript, Canvas 2D and Vite. No engine, no dependencies at runtime.
 
 ## Run it
 
@@ -50,7 +50,7 @@ New systems:
 - **Samir's lamp.** Once Elias sends him one, Samir lights dark rooms on his own.
 - **Rubbings.** Samir can't read, but at some inscriptions E takes a rubbing. Send it to Elias and he reads it the moment he takes it out.
 - **Doors that open when you understand something:** an insight in the notebook opens them.
-- **Chapter cards and the chapter end.** When both men reach the Great Cistern, Chapter 1 ends and the game moves on to Mount Nebo (Chapter 4), via a card that notes Chapters 2 and 3 are still to come.
+- **Chapter cards and the chapter end.** When both men reach the Great Cistern, Chapter 1 ends and the game moves on to the Dead Sea (Chapter 2).
 
 The chapter's story: the PEF office has been burgled by one of Crane's men, who fled through Warren's shafts. Samir follows him below while Elias works through the archives. The **Josiah theory** (the Talmud says Josiah hid the Ark under the Temple's woodshed) leads Samir to a real hiding niche: empty, and used by smugglers in Suleiman's day. The Mendel catalogue then gives the first real clue: *The Journey of Jeremiah, with a map*, in a cliff monastery on the road to the Dead Sea.
 
@@ -60,7 +60,7 @@ Saves from before Chapter 1 carry on where they were, on Mount Nebo. To play Jer
 
 ## Chapter 2: The Dead Sea
 
-**30 rooms and 9 fragments**, still apart. Pressing **2** on the title screen starts here directly (as do **1** for Jerusalem and **4** for Mount Nebo).
+**30 rooms and 9 fragments**, still apart. Pressing **2** on the title screen starts here directly (as do **1** for Jerusalem, **3** for Madaba and **4** for Mount Nebo).
 
 | Who | Rooms | Areas |
 |---|---|---|
@@ -71,9 +71,27 @@ Saves from before Chapter 1 carry on where they were, on Mount Nebo. To play Jer
 - **Brother Theodoros** won't open the library until Elias shows he understands what he reads: Samir's rubbing of the golden sword at the Nabataean shrine matches the mark on Theodoros's icon of Jeremiah (2 Maccabees 15).
 - **The bronze-tablet red herring.** Crane dug at a spring he picked from the *Treatise of the Vessels* (printed 1648; Jellinek's edition 1876). Samir's rubbing of the blocked gate shows it was built under Justinian, a thousand years after Jeremiah.
 - **The revelation:** 2 Maccabees (Jewish), Eusebius's *Onomasticon* (Christian) and a Nabataean altar carved NBW (Nebo) all point to one mountain.
-- **Two flash floods** at the end. When Samir is clear of the water and Elias has put the three traditions together, the chapter ends and the game moves on to Mount Nebo (Chapter 3, the Madaba plateau, is still to come). Samir loses his lamp in the flood.
+- **Two flash floods** at the end. When Samir is clear of the water and Elias has put the three traditions together, the chapter ends and the game moves on to Madaba. Samir loses his lamp in the flood.
 
 Four new deductions: icon + sword rubbing (opens the library); gate inscription + Crane's list (lets Samir leave the trench); Onomasticon + Maccabees; and that insight + the NBW rubbing (ends the chapter).
+
+## Chapter 3: The Madaba Plateau
+
+**20 rooms and 6 fragments.** Press **3** on the title screen to start here.
+
+| Who | Rooms | Areas |
+|---|---|---|
+| Elias | 10 | Trajan's road, the western watchtower, the road cutting, the town gate, the fallen street, the ruined church, Father Yannis's house, the building site, the lion panel |
+| Samir | 10 | The wadi head, the King's Highway, the southern watchtower, the Roman fort, the ruined houses, Crane's agents' camp, the collapsed cistern, the half-buried vault, the foundation trench, under the Nebo gap |
+| Both | 1 | The mosaic floor: the reunion (counted with Elias's rooms) |
+
+New systems:
+
+- **Watchtowers.** Climb to the top and press E at the survey cairn: a whole stretch of road goes on the map at once, even rooms you haven't reached. Elias can do it too.
+- **The compass.** On the building site, E turns a compass rose in the floor. Only with east at the top (towards the altar, as on the real Madaba map) do the mosaic's rivers and roads make sense. That opens the next panel and shows Samir a way up the foundation trench.
+- **The scrambled lion.** E at the lion panel opens a tile puzzle: pick out the seven tesserae that were put in later (the real lion was defaced in the 8th century). Restored, he looks east, towards Nebo.
+- **The Nebo piece.** Crane's agents lifted it. Samir takes it back (after sending the foreman's key to Elias by Yusuf) and puts it back in the floor.
+- **The reunion.** When both men stand on the mosaic floor, the chapter ends, to its own music with both instruments playing together, and Mount Nebo begins.
 
 ## Part 1: the Pilgrims' Road
 
@@ -149,7 +167,7 @@ Run `npm run dev` and open `/editor.html` (usually http://localhost:5173/editor.
 
 ## Mount Nebo and the Hidden Sanctuary (Chapters 4 and 5)
 
-The whole mountain is built: **110 rooms and 37 fragments**, in six areas. With Jerusalem and the Dead Sea the game has **165 rooms and 52 fragments**.
+The whole mountain is built: **110 rooms and 37 fragments**, in six areas. With Jerusalem, the Dead Sea and Madaba the whole game is built: **185 rooms and 58 fragments**.
 
 | Wing | Rooms | Fragments | Character |
 |---|---|---|---|
@@ -163,13 +181,13 @@ The whole mountain is built: **110 rooms and 37 fragments**, in six areas. With 
 New systems:
 
 - **Notebook deductions.** In the notebook (N), choose an entry with Up/Down and press Enter, then choose a second one and press Enter again. If they belong together, Elias works something out: an **Insight**. Four insights open the way at key points (the apse, the summit, the empty tomb and the Sanctuary's chasm). Inscriptions that need one say so when Elias reads them.
-- **Sealed doors** show how many fragments they ask for. The Court of the Seal opens at **24**, the vault at **30** (of 52, as in the Story Bible).
+- **Sealed doors** show how many fragments they ask for. The Court of the Seal opens at **24**, the vault at **30** (of 58; these will be re-balanced in the full run-through).
 - **Room events:** Crane's dynamite reshapes the Blast Site, Crane himself turns up at the empty tomb and again in the Sanctuary.
 - **Unmappable rooms:** in the Sanctuary's turning passages the Survey Kit won't work.
 - **The ending,** with the extended version for players who find every fragment.
 - **The map** now shows one wing at a time: whichever you're standing in.
 
-Run `npm run verify` after editing rooms: it checks every door matches up, and that every room, fragment and carried object can be reached when played forwards, from Jerusalem and the Dead Sea (each man in his own rooms) and from the start of Mount Nebo (add `-- -v` for a room-by-room report).
+Run `npm run verify` after editing rooms: it checks every door matches up, and that every room, fragment and carried object can be reached when played forwards, from the start of Chapters 1 to 3 (each man in his own rooms) and from the start of Mount Nebo (add `-- -v` for a room-by-room report).
 
 Room data lives in `src/rooms.js` (the first 13 rooms) and `src/rooms/*.js` (one file per wing). Newer rooms are written as character grids (see `src/layout.js` for the key) and placed on the wing's map; doors between neighbouring rooms are added automatically (`src/rooms/kit.js`). Deductions are in `src/rooms/deductions.js`.
 
@@ -211,10 +229,12 @@ A door's `at` is the tile index along its wall and `z` the height of its thresho
 
 The quickest way to make rooms is the editor (above). By hand:
 
-Object types: `hatch` (`style` lift, grille, well, basket or messenger, and the `pair` id of its twin), `item` (with an `item`: `kind` key, lamp or rubbing, a `name`, and for keys the door `opens`), `block`, `pushable` (add `fixed` to stop it being pushed, `floats` to make it a raft), `ghost` (with a `group`), `stele` and `plaque` (with `text`, `gloss`, `readZ` and optional `reveals`), `evidence`, `fragile`, `trap`, `wheel` (with an `action`: the room, water level and rate it sets, and `drain` seconds for a wrong wheel), `patrol` (with a `path` of waypoints and a `speed`), `rope` (hangs from `z + h` down to `z`; `ledge` is the side the ledge is on), `plate` (`heavy: false` lets Elias work it too), `gate` (with the `plate` id that lifts it) and `lever` (with the `gate` id it locks open).
+Object types: `tower` (`surveys`: room ids), `dial` (`state`, `solution`, `lines`), `panel` (`art`, `wrong`), `socket` (`accepts`), `hatch` (`style` lift, grille, well, basket or messenger, and the `pair` id of its twin), `item` (with an `item`: `kind` key, lamp or rubbing, a `name`, and for keys the door `opens`), `block`, `pushable` (add `fixed` to stop it being pushed, `floats` to make it a raft), `ghost` (with a `group`), `stele` and `plaque` (with `text`, `gloss`, `readZ` and optional `reveals`), `evidence`, `fragile`, `trap`, `wheel` (with an `action`: the room, water level and rate it sets, and `drain` seconds for a wrong wheel), `patrol` (with a `path` of waypoints and a `speed`), `rope` (hangs from `z + h` down to `z`; `ledge` is the side the ledge is on), `plate` (`heavy: false` lets Elias work it too), `gate` (with the `plate` id that lifts it) and `lever` (with the `gate` id it locks open).
 
 Room options: `water` (starting level), `flood` (`delay`, `to`, `rate`), `dark`, `map` (position on the mosaic map), `only` (the one man whose room it is), `autoMap`, `chapterEnd` (with `endWho` and `endFlag`). A crate can have `verifyAt` (where the puzzle wants it pushed, for `npm run verify`). Exits can be `locked` (shut from this side until someone comes through from the other), `key` (opened by carrying that key to it), `flag` (opened by an insight) or `needs` (a number of fragments). Steles can be `rubbing: true`.
 
 ## Next
 
-- Chapter 3: the Madaba plateau: watchtowers, the ruined town, the mosaic, and the reunion
+- A full run-through: pacing, the sealed-door numbers, and what carries over between chapters
+- Bring the Story Bible up to date with what was built
+- Polish: credits, a notebook grouped by chapter, key rebinding and gamepad, Spectrum mode in every palette

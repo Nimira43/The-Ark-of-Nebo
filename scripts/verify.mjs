@@ -1,15 +1,17 @@
 // Static reachability check for every room: can Samir and Elias get from each door to the
 // other doors and to the evidence, given what each of them can climb and jump?
 // Assumes puzzles are solved (hidden geometry revealed, ropes tied, gates open, rafts risen).
-import { ROOMS, START, JER_START, DS_START } from '../src/rooms.js'
+import { ROOMS, START, JER_START, DS_START, MAD_START } from '../src/rooms.js'
 
-// Where play starts: Jerusalem (Chapter 1) and the Dead Sea (Chapter 2), each man on his own, and Mount Nebo (Chapter 4),
+// Where play starts: Jerusalem, the Dead Sea and Madaba (Chapters 1 to 3), each man on his own, and Mount Nebo (Chapter 4),
 // where both arrive together once Chapter 1 is done.
 const STARTS = [
   { room: JER_START.samir.room, who: ['samir'], at: JER_START },
   { room: JER_START.elias.room, who: ['elias'], at: JER_START },
   { room: DS_START.samir.room, who: ['samir'], at: DS_START },
   { room: DS_START.elias.room, who: ['elias'], at: DS_START },
+  { room: MAD_START.samir.room, who: ['samir'], at: MAD_START },
+  { room: MAD_START.elias.room, who: ['elias'], at: MAD_START },
   { room: START.samir.room, who: ['samir', 'elias'], at: START },
 ]
 const startsIn = (room) => STARTS.filter((st) => st.room === room.id)
@@ -38,9 +40,21 @@ function heights(room, who) {
       for (const o of room.objects) {
         const absent = (o.absent && !shown.has(o.group)) || (o.group && hidden.has(o.group))
         if (absent) continue
-        const solid = ['block', 'pushable', 'stele', 'wheel', 'plate', 'ghost', 'fragile', 'trap', 'hatch'].includes(
-          o.type,
-        )
+        const solid = [
+          'block',
+          'pushable',
+          'stele',
+          'wheel',
+          'plate',
+          'ghost',
+          'fragile',
+          'trap',
+          'hatch',
+          'tower',
+          'dial',
+          'panel',
+          'socket',
+        ].includes(o.type)
         if (!solid) continue
         if (o.type === 'trap') continue
         if (o.type === 'fragile' && ABIL[who].heavy) continue
