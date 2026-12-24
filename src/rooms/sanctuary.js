@@ -245,7 +245,7 @@ const vaultDoor = add(
     ],
   },
 )
-door(vaultDoor, 'n', 3, 'san-20', 0, { needs: 30 })
+door(vaultDoor, 'n', 3, 'san-20', 0, { needs: 44 })
 
 const vault = add(
   'san-20',

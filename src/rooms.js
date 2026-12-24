@@ -46,9 +46,12 @@ export const START = {
 }
 
 export const INTRO = [
-  ['Samir', "Mount Nebo. Ashdown's last letter came from somewhere on this mountain."],
-  ['Elias', "Then let's find out what he found. Lead on, Samir. Slowly, if you please."],
-  ['Tip', 'Arrows or WASD to move, Space to jump, Tab to switch between Samir and Elias. H for help.'],
+  ['Samir', 'Mount Nebo. Ashdown came this way with the Journey of Jeremiah, and Crane is a day ahead of us.'],
+  ['Elias', "Then let's find what Ashdown found, before Crane does. Lead on, Samir. Slowly, if you please."],
+  [
+    'Tip',
+    'Together again: press C for a leg-up, so Elias can ride on Samir and reach what neither could alone. H for help.',
+  ],
 ]
 
 const BASE = [

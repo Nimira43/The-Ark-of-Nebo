@@ -135,5 +135,8 @@ export function loadGame(g) {
       if (o.floats && r.water > 0.15) o.z = Math.max(o.z, r.water - 0.2)
     }
   }
+  // A save from before Chapters 1 to 3 existed counts their fragments as found, so the
+  // sealed doors (now asking for 36 and 44 of 58) stay within reach.
+  if (!data.chapter && g.creditEarlierChapters) g.creditEarlierChapters(4)
   return true
 }

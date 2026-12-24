@@ -15,6 +15,8 @@ import {
   drawEnding,
   drawCard,
   drawPuzzle,
+  drawOptions,
+  drawCredits,
 } from './hud.js'
 
 function poly(ctx, pts, fill, stroke) {
@@ -56,8 +58,13 @@ export class Renderer {
     ctx.fillStyle = '#0a0705'
     ctx.fillRect(0, 0, VIEW_W, VIEW_H)
 
-    if (g.mode === 'title') {
+    if (g.mode === 'title' || (g.mode === 'options' && g.opt.back === 'title')) {
       drawTitle(ctx, g)
+      if (g.mode === 'options') drawOptions(ctx, g)
+      return
+    }
+    if (g.mode === 'credits') {
+      drawCredits(ctx, g)
       return
     }
     if (g.mode === 'ending') {
@@ -74,6 +81,7 @@ export class Renderer {
     drawHud(ctx, g)
     if (g.msg) drawMessage(ctx, g.msg)
     if (g.mode === 'help') drawHelp(ctx)
+    if (g.mode === 'options') drawOptions(ctx, g)
     if (g.mode === 'notebook') drawNotebook(ctx, g)
     if (g.mode === 'map') drawMap(ctx, g)
     if (g.mode === 'puzzle') drawPuzzle(ctx, g)

@@ -1,5 +1,5 @@
 import { VIEW_W, VIEW_H, DEATH_Z, EPS } from './config.js'
-import { Input } from './input.js'
+import { Input, ACTIONS } from './input.js'
 import { Room, OPPOSITE } from './room.js'
 import { Character } from './character.js'
 import { ROOMS, DEDUCTIONS, JER_START, CHAPTER_CARDS, CHAPTERS } from './rooms.js'
@@ -144,6 +144,9 @@ export class Game {
   update(dt) {
     this.time += dt
     const inp = this.input
+    inp.pollPad()
+    // Every notebook entry remembers the chapter it was written in.
+    for (const e of this.notebook) if (e.ch == null) e.ch = this.chapter
     // Sound can only start after a key press.
     if (inp.pressed.size) {
       const fresh = !this.audio.ready
@@ -152,6 +155,7 @@ export class Game {
     }
 
     if (this.mode === 'title') {
+      if (inp.wasPressed('KeyO')) return this.openOptions('title')
       if (inp.wasPressed('KeyN') && this.hasSave) {
         clearSave()
         this.hasSave = false
@@ -178,6 +182,7 @@ export class Game {
         clearSave()
         this.hasSave = false
         this.mode = 'play'
+        this.creditEarlierChapters(pick[1])
         this.startChapter(pick[1])
       }
       return
@@ -209,6 +214,21 @@ export class Game {
       return
     }
 
+    if (this.mode === 'options') {
+      this.updateOptions(inp)
+      return
+    }
+
+    if (this.mode === 'credits') {
+      this.credits.t += dt
+      if (this.credits.t > 2 && inp.wasPressed('Enter', 'Space', 'NumpadEnter', 'Escape')) {
+        this.credits = null
+        this.mode = 'play'
+        this.musicForRoom()
+      }
+      return
+    }
+
     if (this.mode === 'notebook') {
       if (inp.wasPressed('KeyN', 'Escape')) {
         this.mode = 'play'
@@ -218,6 +238,21 @@ export class Game {
       if (n) {
         if (inp.wasPressed(...UP)) this.nbSel = (this.nbSel + n - 1) % n
         if (inp.wasPressed(...DOWN)) this.nbSel = (this.nbSel + 1) % n
+        // Left and Right jump a whole chapter.
+        const ch = (i) => this.notebook[i].ch || 0
+        if (inp.wasPressed('ArrowRight', 'KeyD')) {
+          const i = this.notebook.findIndex((e, k) => k > this.nbSel && ch(k) !== ch(this.nbSel))
+          if (i >= 0) this.nbSel = i
+        }
+        if (inp.wasPressed('ArrowLeft', 'KeyA')) {
+          let i = this.nbSel
+          while (i > 0 && ch(i - 1) === ch(this.nbSel)) i--
+          if (i === this.nbSel && i > 0) {
+            i--
+            while (i > 0 && ch(i - 1) === ch(i)) i--
+          }
+          this.nbSel = i
+        }
         if (inp.wasPressed('Enter', 'Space', 'NumpadEnter')) this.markClue()
       }
       return
@@ -226,14 +261,16 @@ export class Game {
     if (this.mode === 'ending') {
       this.ending.t += dt
       if (this.ending.t > 6 && inp.wasPressed('Enter', 'Space', 'NumpadEnter', 'Escape')) {
-        this.mode = 'play'
+        // After the ending, the credits.
         this.ending = null
-        this.musicForRoom()
+        this.credits = { t: 0 }
+        this.mode = 'credits'
       }
       return
     }
 
     if (inp.wasPressed('KeyH')) this.mode = 'help'
+    if (inp.wasPressed('KeyO')) return this.openOptions('play')
     if (inp.wasPressed('KeyN')) {
       this.mode = 'notebook'
       this.audio.page()
@@ -700,7 +737,9 @@ export class Game {
     this.say('Elias', fromRubbing && best.rubbingGloss ? best.rubbingGloss : best.gloss)
     if (!best.read) {
       best.read = true
-      this.notebook.push({ id: best.id, kind: 'Clue', title: best.title, text: `${best.text}. ${best.gloss}` })
+      // Join the inscription and Elias's reading without doubling a full stop.
+      const said = /[.!?]['’"]?$/.test(best.text) ? best.text : `${best.text}.`
+      this.notebook.push({ id: best.id, kind: 'Clue', title: best.title, text: `${said} ${best.gloss}` })
     }
     if (best.reveals) this.reveal(room, best.reveals)
     if (best.sets) this.flags.add(best.sets)
@@ -988,6 +1027,46 @@ export class Game {
     saveGame(this)
   }
 
+  // ---------------------------------------------------------------- options: key rebinding
+
+  openOptions(back) {
+    this.opt = { sel: 0, waiting: false, back, fresh: true }
+    this.mode = 'options'
+    this.audio.page()
+  }
+
+  updateOptions(inp) {
+    const o = this.opt
+    if (o.fresh) {
+      o.fresh = false
+      return
+    }
+    if (o.waiting) {
+      const code = inp.lastCode
+      if (!code) return
+      o.waiting = false
+      if (code === 'Escape') return
+      this.input.bind(code, ACTIONS[o.sel][1])
+      this.audio.reveal()
+      return
+    }
+    if (inp.wasPressed('Escape', 'KeyO')) {
+      this.mode = o.back
+      this.opt = null
+      return
+    }
+    const n = ACTIONS.length + 1
+    if (inp.wasPressed(...UP)) o.sel = (o.sel + n - 1) % n
+    if (inp.wasPressed(...DOWN)) o.sel = (o.sel + 1) % n
+    if (inp.wasPressed('Enter', 'NumpadEnter', 'Space')) {
+      if (o.sel === ACTIONS.length) {
+        for (const [, code] of ACTIONS) this.input.clear(code)
+        this.audio.page()
+      } else o.waiting = true
+    }
+    if (inp.wasPressed('Backspace', 'Delete') && o.sel < ACTIONS.length) this.input.clear(ACTIONS[o.sel][1])
+  }
+
   // ---------------------------------------------------------------- chapters
 
   showCard(card, then) {
@@ -1023,6 +1102,23 @@ export class Game {
       if (card.next) this.startChapter(card.next)
     })
     saveGame(this)
+  }
+
+  // Starting at a later chapter counts the fragments of the chapters before it as found,
+  // so the sealed doors on Mount Nebo stay fair.
+  creditEarlierChapters(n) {
+    const chapterOf = (r) =>
+      r.wing.startsWith('jer') ? 1 : r.wing.startsWith('ds') ? 2 : r.wing.startsWith('mad') ? 3 : 4
+    for (const r of this.rooms.values()) {
+      const ch = chapterOf(r)
+      if (ch >= n) continue
+      for (const o of r.objects) {
+        if (o.type !== 'evidence' || o.collected) continue
+        o.collected = true
+        this.fragments++
+        this.notebook.push({ id: o.id, kind: o.kind, title: o.title, text: o.text, ch })
+      }
+    }
   }
 
   // Put both men where a chapter begins, show its card, then its opening lines.

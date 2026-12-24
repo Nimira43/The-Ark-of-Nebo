@@ -1,7 +1,7 @@
 # The Ark of Nebo
 
 An isometric exploration and puzzle adventure in the spirit of *Head Over Heels*.
-Jerusalem, the Dead Sea, Madaba and Mount Nebo, 1888. Vanilla JavaScript, Canvas 2D and Vite. No engine, no dependencies at runtime.
+Settings include Jerusalem, the Dead Sea, Madaba and Mount Nebo, 1888. Vanilla JavaScript, Canvas 2D and Vite. No engine, no dependencies at runtime.
 
 ## Run it
 
@@ -30,6 +30,8 @@ Then open the address Vite prints (usually http://localhost:5173).
 | V / B | Music on / off · sound effects on / off (remembered) |
 | Enter or X | Skip a message |
 | H | Help |
+| O | Options: rebind keys |
+| Gamepad | D-pad or stick, A jump, X use, Y switch, B leg-up, LB map, RB notebook |
 
 ## Chapter 1: Jerusalem
 
@@ -181,7 +183,7 @@ The whole mountain is built: **110 rooms and 37 fragments**, in six areas. With 
 New systems:
 
 - **Notebook deductions.** In the notebook (N), choose an entry with Up/Down and press Enter, then choose a second one and press Enter again. If they belong together, Elias works something out: an **Insight**. Four insights open the way at key points (the apse, the summit, the empty tomb and the Sanctuary's chasm). Inscriptions that need one say so when Elias reads them.
-- **Sealed doors** show how many fragments they ask for. The Court of the Seal opens at **24**, the vault at **30** (of 58; these will be re-balanced in the full run-through).
+- **Sealed doors** show how many fragments they ask for. The Court of the Seal opens at **36**, the vault at **44** (of 58). The recommended route reaches the court with exactly 36; there are 54 to find before it.
 - **Room events:** Crane's dynamite reshapes the Blast Site, Crane himself turns up at the empty tomb and again in the Sanctuary.
 - **Unmappable rooms:** in the Sanctuary's turning passages the Survey Kit won't work.
 - **The ending,** with the extended version for players who find every fragment.
@@ -233,8 +235,15 @@ Object types: `tower` (`surveys`: room ids), `dial` (`state`, `solution`, `lines
 
 Room options: `water` (starting level), `flood` (`delay`, `to`, `rate`), `dark`, `map` (position on the mosaic map), `only` (the one man whose room it is), `autoMap`, `chapterEnd` (with `endWho` and `endFlag`). A crate can have `verifyAt` (where the puzzle wants it pushed, for `npm run verify`). Exits can be `locked` (shut from this side until someone comes through from the other), `key` (opened by carrying that key to it), `flag` (opened by an insight) or `needs` (a number of fragments). Steles can be `rubbing: true`.
 
-## Next
+## Polish
 
-- A full run-through: pacing, the sealed-door numbers, and what carries over between chapters
-- Bring the Story Bible up to date with what was built
-- Polish: credits, a notebook grouped by chapter, key rebinding and gamepad, Spectrum mode in every palette
+- **Credits** roll after the ending.
+- **The notebook** is grouped by chapter; Left and Right jump between chapters.
+- **Options (O)** on the title and in play: give any action an extra key of your own (saved; the original keys still work). Backspace clears it, and there's a row to reset them all.
+- **Gamepad:** d-pad or left stick to move, A jump, X use, Y switch, B leg-up, LB map, RB notebook, Back = Esc, Start = Enter.
+- **Chapter select** (1 to 4 on the title) credits the fragments from the earlier chapters, so the sealed doors still open. Old saves from before Chapters 1 to 3 are credited the same way when they load.
+- **Spectrum mode (K)** checked in every palette.
+
+## Status
+
+Complete: five chapters, 185 rooms, 58 fragments.

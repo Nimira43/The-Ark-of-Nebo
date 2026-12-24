@@ -1,6 +1,7 @@
 import { VIEW_W, VIEW_H, HUD_H } from './config.js'
 import { drawCharacter } from './sprites.js'
 import { drawItemIcon, TESSERA, SCRAMBLE } from './render.js'
+import { ACTIONS, keyName } from './input.js'
 
 const GOLD = '#e8c15a'
 
@@ -157,6 +158,9 @@ export function drawTitle(ctx, g) {
     ctx.fillStyle = GOLD
     ctx.font = `bold 14px ${SERIF}`
     ctx.fillText(g.hasSave ? 'Press ENTER to continue' : 'Press ENTER to begin', VIEW_W / 2, 262)
+    ctx.font = `italic 10px ${SERIF}`
+    ctx.fillStyle = '#8f7a5c'
+    ctx.fillText('O for options', VIEW_W / 2, 317)
   }
   if (g.hasSave) {
     ctx.fillStyle = '#c9b48f'
@@ -180,6 +184,8 @@ const HELP = [
   ['N / M', 'Notebook (Enter on two entries to connect them) / map'],
   ['R', 'Restart the room'],
   ['K / V / B', 'Spectrum mode / music / sound effects on or off'],
+  ['O', 'Options: change the keys'],
+  ['Gamepad', 'A jump · X use · Y switch · B leg-up · LB map · RB notebook'],
   ['Enter or X', 'Skip a message'],
 ]
 
@@ -193,10 +199,10 @@ export function drawHelp(ctx) {
   HELP.forEach(([k, v], i) => {
     ctx.font = `bold 12px ${SERIF}`
     ctx.fillStyle = GOLD
-    ctx.fillText(k, 96, 82 + i * 21)
+    ctx.fillText(k, 96, 80 + i * 18)
     ctx.font = `12px ${SERIF}`
     ctx.fillStyle = '#efe4cc'
-    ctx.fillText(v, 236, 82 + i * 21)
+    ctx.fillText(v, 236, 80 + i * 18)
   })
   ctx.fillStyle = '#8f7a5c'
   ctx.font = `italic 11px ${SERIF}`
@@ -217,7 +223,7 @@ export function drawNotebook(ctx, g) {
   const hint =
     g.nbMark >= 0
       ? 'Now choose a second entry to connect it with (Enter) · Esc to cancel'
-      : 'Up / Down to choose · Enter to pick two entries and connect them · N or Esc to close'
+      : 'Up / Down to choose · Left / Right for chapters · Enter on two entries to connect them · N to close'
   ctx.fillText(hint, x + 18, y + 42)
 
   ctx.save()
@@ -232,17 +238,33 @@ export function drawNotebook(ctx, g) {
     return
   }
 
-  // Lay out every entry, then scroll so the chosen one is on screen.
+  // Lay out every entry under its chapter's heading, then scroll so the chosen one is on screen.
   ctx.font = `12px ${SERIF}`
-  const blocks = g.notebook.map((e) => ({ e, lines: wrapText(ctx, e.text, w - 48) }))
-  const heights = blocks.map((b) => 18 + b.lines.length * 14 + 8)
+  const blocks = g.notebook.map((e, i) => ({
+    e,
+    lines: wrapText(ctx, e.text, w - 48),
+    head: i === 0 || (g.notebook[i - 1].ch || 0) !== (e.ch || 0) ? CHAPTER_NAMES[e.ch] || 'Notes' : null,
+  }))
+  const heights = blocks.map((b) => (b.head ? 24 : 0) + 18 + b.lines.length * 14 + 8)
   let top = 0
   for (let i = 0; i < g.nbSel; i++) top += heights[i]
   const view = h - 66
   const scroll = Math.max(0, top + heights[g.nbSel] - view)
   let cy = y + 66 - scroll
-  blocks.forEach(({ e, lines }, i) => {
-    const bh = heights[i]
+  blocks.forEach(({ e, lines, head }, i) => {
+    let bh = heights[i]
+    if (head) {
+      ctx.font = `italic bold 13px ${SERIF}`
+      ctx.fillStyle = '#7a5c34'
+      ctx.fillText(head, x + 18, cy + 2)
+      ctx.strokeStyle = 'rgba(122,92,52,0.5)'
+      ctx.beginPath()
+      ctx.moveTo(x + 18, cy + 7)
+      ctx.lineTo(x + w - 18, cy + 7)
+      ctx.stroke()
+      cy += 24
+      bh -= 24
+    }
     if (i === g.nbSel || i === g.nbMark) {
       ctx.fillStyle = i === g.nbMark ? 'rgba(200,150,60,0.35)' : 'rgba(120,90,40,0.15)'
       ctx.fillRect(x + 12, cy - 13, w - 24, bh - 4)
@@ -257,6 +279,132 @@ export function drawNotebook(ctx, g) {
     cy += bh
   })
   ctx.restore()
+}
+
+const CHAPTER_NAMES = {
+  1: 'Chapter 1 · Jerusalem',
+  2: 'Chapter 2 · The Dead Sea',
+  3: 'Chapter 3 · The Madaba Plateau',
+  4: 'Chapters 4 and 5 · Mount Nebo and the Sanctuary',
+}
+
+// Options: rebind a key for each action.
+export function drawOptions(ctx, g) {
+  const o = g.opt
+  if (!o) return
+  panel(ctx, 110, 22, VIEW_W - 220, 312, 'rgba(20,13,8,0.97)', GOLD)
+  ctx.textAlign = 'center'
+  ctx.fillStyle = GOLD
+  ctx.font = `bold 17px ${SERIF}`
+  ctx.fillText('Options · Keys', VIEW_W / 2, 48)
+  ctx.font = `italic 10px ${SERIF}`
+  ctx.fillStyle = '#c9b48f'
+  ctx.fillText(
+    o.waiting
+      ? 'Press the new key for this action (Esc to cancel)'
+      : 'Enter to set an extra key · Backspace to clear it · Esc to close',
+    VIEW_W / 2,
+    64,
+  )
+  ctx.textAlign = 'left'
+  const rows = [...ACTIONS, ['Reset all keys', null]]
+  rows.forEach(([label, code], i) => {
+    const y = 88 + i * 18
+    if (i === o.sel) {
+      ctx.fillStyle = 'rgba(232,193,90,0.18)'
+      ctx.fillRect(126, y - 13, VIEW_W - 252, 17)
+    }
+    ctx.font = `12px ${SERIF}`
+    ctx.fillStyle = i === o.sel ? GOLD : '#efe4cc'
+    ctx.fillText(label, 140, y)
+    if (!code) return
+    ctx.fillStyle = '#c9b48f'
+    ctx.fillText(keyName(code), 300, y)
+    const extra = g.input.boundTo(code)
+    ctx.fillStyle = o.waiting && i === o.sel ? '#ffe07a' : '#e8d29a'
+    ctx.fillText(o.waiting && i === o.sel ? '...' : extra ? `+ ${keyName(extra)}` : '', 380, y)
+  })
+  ctx.font = `italic 10px ${SERIF}`
+  ctx.fillStyle = '#8f7a5c'
+  ctx.fillText(
+    g.input.pad ? `Gamepad: ${g.input.pad.slice(0, 48)}` : 'No gamepad connected (press any button on one)',
+    140,
+    324,
+  )
+}
+
+// The credits, rolling up over the dark mosaic.
+const CREDITS = [
+  ['title', 'The Ark of Nebo'],
+  ['', 'A Head Over Heels-style search for the Ark of the Covenant'],
+  ['gap'],
+  ['head', 'Game design and story'],
+  ['', 'Nick'],
+  ['gap'],
+  ['head', 'Built with'],
+  ['', 'Claude, by Anthropic'],
+  ['', 'Vanilla JavaScript, Canvas 2D, the Web Audio API and Vite'],
+  ['gap'],
+  ['head', 'Cast'],
+  ['', 'Dr Elias Ward, the Scholar'],
+  ['', 'Samir Haddad, the Explorer'],
+  ['', 'Brother Theodoros · Leah Mendel · Father Yannis'],
+  ['', 'Yusuf, who ran between them'],
+  ['', 'Augustus Crane, and his men'],
+  ['', 'and the Reverend Thomas Ashdown, who went first'],
+  ['gap'],
+  ['head', 'The real things in this story'],
+  ['', '2 Maccabees 2:4–8 and 15:15–16 · Deuteronomy 34'],
+  ['', 'The Mishnah, Shekalim 6 · the Talmud, Yoma 52b'],
+  ['', "Eusebius's Onomasticon · Egeria's pilgrimage to Nebo"],
+  ['', "Charles Warren's shafts under Jerusalem, 1867–70"],
+  ['', 'The Treatise of the Vessels, printed 1648 and 1876'],
+  ['', "Trajan's New Road, AD 111–114"],
+  ['', 'The Madaba mosaic map, laid 542–570, found 1884, recognised 1896'],
+  ['gap'],
+  ['', 'Everything else, including the Journey of Jeremiah, is invented.'],
+  ['gap'],
+  ['head', 'Inspired by'],
+  ['', 'Head Over Heels (Jon Ritman and Bernie Drummond, Ocean, 1987)'],
+  ['gap'],
+  ['gap'],
+  ['end', 'Thank you for playing'],
+]
+
+export function drawCredits(ctx, g) {
+  ctx.fillStyle = '#07050a'
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H)
+  for (let y = 0; y < VIEW_H; y += 10) {
+    for (let x = 0; x < VIEW_W; x += 10) {
+      const v = hash(x, y)
+      ctx.fillStyle = v > 0.95 ? 'rgba(232,193,90,0.18)' : v > 0.5 ? '#110c08' : '#0d0906'
+      ctx.fillRect(x + 1, y + 1, 8, 8)
+    }
+  }
+  let y = VIEW_H + 10 - g.credits.t * 26
+  ctx.textAlign = 'center'
+  for (const [kind, text] of CREDITS) {
+    if (kind === 'gap') {
+      y += 18
+      continue
+    }
+    const big = kind === 'title' || kind === 'end'
+    const size = big ? 22 : kind === 'head' ? 13 : 12
+    // The last line comes to rest in the middle of the screen.
+    const at = kind === 'end' ? Math.max(y, VIEW_H / 2) : y
+    if (at > -30 && at < VIEW_H + 30) {
+      ctx.font = big ? `bold ${size}px ${SERIF}` : kind === 'head' ? `italic ${size}px ${SERIF}` : `${size}px ${SERIF}`
+      ctx.fillStyle = big ? GOLD : kind === 'head' ? '#c9b48f' : '#efe4cc'
+      ctx.fillText(text, VIEW_W / 2, at)
+    }
+    y += size + 10
+  }
+  ctx.textAlign = 'left'
+  if (g.credits.t > 2 && Math.floor(g.time * 2) % 2 === 0) {
+    ctx.fillStyle = '#8f7a5c'
+    ctx.font = `italic 10px ${SERIF}`
+    ctx.fillText('Enter to return to the mountain', 12, VIEW_H - 12)
+  }
 }
 
 // The map is drawn as a mosaic: surveyed rooms are laid in tesserae, rooms you've only
